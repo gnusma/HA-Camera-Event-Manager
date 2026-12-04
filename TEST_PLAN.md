@@ -156,7 +156,10 @@ See [M5 verification](docs/M5_ACCEPTANCE.md) and the executed results in
 | R10 Admin authorization | Anonymous and non-admin access denied. Private exact links and loopback TLS attachment delivery exercised on both disposable Core versions. | PASS |
 | R11 Upgrade and rollback | Installed the ZIP on stable Core, staged the archive with M5 code, then reapplied the ZIP. Verified exact JPEG and persisted state at each version. | PASS |
 | R11 Performance | Real archive queries over a synthetic 10,000-event index. Local ten-job burst with measured admission, worker cap, delivery and loop timing. | PASS in synthetic fixtures |
-| R11 Remote and site acceptance | Published version display, GitHub CI, HA OS, Android over LAN/Cloudflare and physical camera/provider tests. | NOT RUN |
+| R11 Published Marketplace version | Read-only Marketplace inspection showed the installed commit and 0.9.2 available. | PASS for availability |
+| R11 Published installation ZIP | Downloaded the exact public asset, verified SHA-256, installed in disposable Core 2026.12.0. All six browser scenarios passed before and after restart, with the original JPEG hash preserved. | PASS in disposable Core |
+| R11 CI dependency reproduction | Installed only the local test requirements in a clean Linux venv. Core 2026.10.4 with PyTurboJPEG 1.8.3 passed all 63 fixtures. | PASS locally |
+| R11 Site acceptance toward 1.0 | Install and rollback from Marketplace on disposable HA OS, Android over LAN/Cloudflare, and approved physical camera/provider checks. | BLOCKED pending a dedicated site test setup |
 | R01 Native Back arrow | Back to the preceding HA page, fallback to the default dashboard on a direct link, Back from the Wizard, desktop and narrow layouts, cancelled departure with unsaved edits. | PASS on both Core targets and in component tests |
 | R10 Panel status handling | Unavailable status still leaves Back available. Compatible API schemas accept earlier milestone labels. Unsupported status has separate retry guidance. | PASS in component tests |
 | R01 Native controls and refresh feedback | Home Assistant icons render in the native shell. Manual discovery shows progress, completion time or failure. | PASS on both Core targets and in component tests |

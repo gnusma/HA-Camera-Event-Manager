@@ -85,7 +85,7 @@ notification service was local. These measurements cover the archive and
 the fixture pipeline. Real camera networks and delivery to a phone require
 site testing.
 
-## Before the first numbered Marketplace release
+## Marketplace release procedure
 
 1. Review the [changelog](../CHANGELOG.md) and confirm which verified commit
    to publish. The repository and installation package include the approved
@@ -109,25 +109,32 @@ and frontend version equal for future releases.
 
 ## Manual site acceptance
 
-- On a disposable HA OS instance, verify installation, Marketplace update,
-  configuration, native sidebar and rollback.
-- On the Android Companion app, verify **Snapshot**, **Archive** and **Live
-  View** over LAN and Cloudflare against an isolated HA. Check the English
-  notification title and message, inline last valid JPEG, action order,
-  Security channel, and the notification tap. Generate two distinct events
-  and open the older notification after the newer one. Verify that Snapshot
-  and Archive still open the older event and that Live View opens its selected
-  camera. Repeat with Wi-Fi off for the Cloudflare path. Check that a
-  non-admin account cannot read the JPEGs.
-- In an approved test environment, test one selected camera, one configured
-  script adapter, one authenticated SMTP destination and a pause across
-  restart. Keep the existing CAM16 automation in place until migration is
-  explicitly approved.
-- Confirm each Imou or Reolink model's capabilities before allowing verified
-  vendor controls or cloud requests. Check deployment storage and retention
-  policy before activating rules.
+The 0.9.2 package is a published pilot. Set up a separate test HA with an
+approved camera and a dedicated Companion server connection. Add it using
+**Settings → Companion app → Add Server**. Use that server's internal
+connection for the LAN check and its own external HTTPS connection for the
+Cloudflare check. Keep the existing production connection configured.
+[Adding another Companion server](https://companion.home-assistant.io/docs/getting_started/#adding-additional-servers)
+
+| Check | Procedure and expected result |
+| --- | --- |
+| HA OS and Marketplace | Install from Marketplace in the disposable HA OS instance. Confirm Installed version 0.9.2, complete config flow, and open the native sidebar. Use a matching HA backup to rehearse rollback. |
+| One camera | Save a disabled profile. Confirm the selected still belongs to the intended channel. Run a confirmed test snapshot with the selected native adapter, then validate the configured script adapter separately if used on site. |
+| Multiple cameras | In a dedicated test rule, verify captured frames and live targets match the selected cameras. Verify that a missing frame produces an accurate partial result. |
+| Android on LAN | On the test server, validate English title and message, inline last valid JPEG, Security channel, high priority and action order. With two separate events, tap the older notification after receiving the newer one. **Snapshot** and the notification body open the older event. **Archive** opens the rule's filtered gallery. Select the older entry and verify its original image. **Live View** opens the selected camera. |
+| Android through Cloudflare | Disable Wi-Fi and confirm the app is using the test server's external HTTPS address. Repeat the LAN action and historical-image checks. |
+| Permissions | In the test HA, verify that a non-admin account cannot read the event JPEG, including via its direct URL. |
+| E-mail and pause | Send only to an approved test SMTP destination. Verify the received JPEG and historical link. Pause the selected notification channel, restart the test Core, and verify suppression before expiry and resumed delivery afterward. |
+| Camera power and archive | Verify the intended Imou or Reolink model, firmware, access mode and reported capabilities before provider-specific approval. Verify no idle capture requests on battery cameras and review storage ownership and retention before enabling test rules. |
+
+Keep the existing CAM16 automation until production migration is separately
+approved. Set the test rule back to disabled when the scenario ends.
+The Android actions depend on Companion's URI routing and the connections
+configured for the originating server.
+[Companion notification navigation](https://companion.home-assistant.io/docs/notifications/notifications-basic/#opening-a-url)
 
 Record the Core and Companion versions, network path, action results and
-camera capability in the test report. Use synthetic labels and omit
-credentials, camera URLs, addresses, notification targets and actual images
-from the repository.
+camera model or capability in the test report. Record PASS, FAIL or BLOCKED
+for each check, and attach sanitized evidence or the blocking reason. Use
+synthetic labels and omit credentials, camera URLs, addresses, notification
+targets and actual images from the repository.

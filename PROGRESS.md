@@ -1,6 +1,6 @@
 # Development progress
 
-Checkpoint 2026-12-04. **The owner approved MIT and GitHub Release 0.9.2. Site acceptance remains pending.** Earlier entries are preserved as history.
+Checkpoint 2026-12-04. **GitHub Release 0.9.2 is published under MIT and Marketplace shows it as available. Site acceptance remains pending.** Earlier entries are preserved as history.
 
 | Milestone | Status | Evidence |
 |---|---|---|
@@ -10,12 +10,13 @@ Checkpoint 2026-12-04. **The owner approved MIT and GitHub Release 0.9.2. Site a
 | M3 | DISPOSABLE TESTS PASS / ANDROID GATE PENDING | Native and script capture, exact JPEG links, SMTP TLS MIME delivery and restart-safe pauses |
 | M4 | DISPOSABLE TESTS PASS / OWNER APPROVED NEXT PHASE | Private archive migration, native gallery and Storage views, confirmed cleanup and restart recovery |
 | M5 | DISPOSABLE TESTS PASS / OWNER APPROVED NEXT PHASE | Passive health, power telemetry, quiet hours, persistent request budgets and sites |
-| M6 | LOCAL VERIFICATION PASS / RELEASE GATE OPEN | Numbered ZIP, backup/restore and rollback verified on disposable Core |
+| M6 | 0.9.2 PUBLISHED / SITE ACCEPTANCE OPEN | Numbered release verified in Marketplace. ZIP, backup/restore and rollback verified on disposable Core. |
 
 ## Current task
 
-Review the M6 candidate and complete the release gates recorded below. Post-v1
-work remains deferred. The original M0 plan follows as history.
+Verify the published 0.9.2 package in a disposable Core and complete the
+site acceptance checks when a separate test installation is available.
+Post-v1 work remains deferred. The original M0 plan follows as history.
 
 ## Assumptions and implementation plan (2026-12-03)
 
@@ -1535,3 +1536,76 @@ The owner approved the MIT license and publication of GitHub Release
   `python scripts/build-release.py --tag 0.9.2` produced ZIP SHA-256
   `162bd0305c0c00d8934a2d040172d2dd016a173c72439d1832965226ec450c5e`.
   The new ZIP contains the license and the existing verified runtime.
+
+## M6 first numbered release published — 2026-12-04
+
+- Pushed `a7ce083bcd3be088d4e943a5b67503a3d8768b90` to `main`
+  and published [GitHub Release 0.9.2](https://github.com/gnusma/HA-Camera-Event-Manager/releases/tag/0.9.2)
+  at 2026-12-04 12:45:20 UTC. The public GitHub API and `git ls-remote`
+  confirmed the exact tag and commit, matching tagged manifest version,
+  MIT license and a regular, non-draft release.
+- Published the ZIP and SHA-256 file as release assets. The browser file
+  chooser lacked extension file access. Uploaded the prepared artifacts
+  through the official GitHub Releases Assets API and verified the public
+  asset digests. The ZIP is 442,135 bytes and its digest is
+  `162bd0305c0c00d8934a2d040172d2dd016a173c72439d1832965226ec450c5e`.
+- Read-only inspection of the owner's Marketplace tab showed
+  `Version d54dff5 installed, 0.9.2 available`. The update and restart
+  controls were left untouched. Production installation and device
+  acceptance remain outside this check.
+- Both [release CI runs](https://github.com/gnusma/HA-Camera-Event-Manager/actions/runs/47337192423)
+  passed the portable checks and failed HA fixture collection because the
+  raw fixture venv lacked `turbojpeg`. Added the Core camera manifest's
+  `PyTurboJPEG==1.8.3` pin to the local test-only requirements.
+  `python -m pip install -r requirements-ha-test.txt` and
+  `python -m pip check` passed in the existing Linux fixture venv.
+  `python -m pytest -q tests/ha --tb=short --show-capture=no` passed
+  all 63 fixtures. The requirements follow-up and this verification
+  entry are local. Hosted CI for that follow-up is NOT RUN.
+  [Core 2026.10.4 camera manifest](https://github.com/home-assistant/core/blob/2026.10.4/homeassistant/components/camera/manifest.json)
+
+## M6 site acceptance continuation — 2026-12-04
+
+The owner asked to continue after publishing 0.9.2 and confirmed that only
+the working Home Assistant installation is available. The next roadmap
+gate is site acceptance toward 1.0. Post-v1 development remains outside
+the approved phase. Available verification uses the marked loopback WSL
+fixture and synthetic cameras.
+
+- Downloaded both assets from the published
+  [Release 0.9.2](https://github.com/gnusma/HA-Camera-Event-Manager/releases/tag/0.9.2).
+  PowerShell `Invoke-WebRequest` and `Get-FileHash` confirmed that the
+  release ZIP matched its SHA-256 file and the published digest
+  `162bd0305c0c00d8934a2d040172d2dd016a173c72439d1832965226ec450c5e`.
+  Extracted exactly that ZIP into marked, stopped disposable Core
+  2026.12.0. The staging probe checked the archive root, regular files,
+  manifest version, MIT license and instance lock, then preserved the
+  prior integration code before replacing the disposable package.
+- `node .tools/npm/bin/npm-cli.js run test:ha --prefix frontend` passed
+  all 6 native browser scenarios against that exact public ZIP. The
+  synthetic camera, exact private event links, loopback TLS SMTP, retention,
+  health and native panel checks passed. Before and after a Core restart,
+  `node frontend/scripts/restart-proof.mjs 2026.12.0 prepare` and
+  `node frontend/scripts/restart-proof.mjs 2026.12.0 verify` confirmed
+  the same entry, draft and rule, exact JPEG, archive audit, pause and
+  health incident. All 6 resume-mode browser scenarios passed afterward.
+  Evidence is in `.ha-cem-dev/evidence/site-release-0.9.2/2026.12.0`.
+- Created a separate clean Linux venv with Python 3.14 and installed only
+  `requirements-ha-test.txt`, including the existing local PyTurboJPEG
+  pin. `python -m pip check` passed. The installed versions were Core
+  2026.10.4 and PyTurboJPEG 1.8.3. In that clean venv,
+  `python -m pytest -q tests/ha --show-capture=no --tb=short` passed
+  63 tests. The local CI dependency correction has independent clean-venv
+  evidence. The hosted workflow for the correction remains NOT RUN.
+- Portable `.venv/Scripts/python.exe -m pytest -q` passed all five tests.
+  Stopped disposable Core and the synthetic TLS SMTP service after testing.
+  Confirmed both loopback ports were closed.
+- Updated `tasks/M6_RELEASE.md`, `docs/M6_ACCEPTANCE.md`, `TEST_PLAN.md`
+  and `PROGRESS.md` with the published-state evidence and the remaining
+  site procedure. The notification check distinguishes the exact event
+  opened by Snapshot and the notification tap from the filtered gallery
+  opened by Archive.
+- Android Companion over LAN and Cloudflare, HA OS Marketplace install
+  and rollback, real camera/provider tests, site SMTP and archive layout
+  are BLOCKED or NOT RUN. The available production instance is outside
+  the authorized test setup.

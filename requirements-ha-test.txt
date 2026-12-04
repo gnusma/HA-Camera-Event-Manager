@@ -2,4 +2,6 @@
 # Keep this separate: the fixture release currently lags current stable HA.
 pytest-homeassistant-custom-component==0.13.375
 home-assistant-frontend==20260930.5
+# pytest collects modules that import HA's camera component before setup.
+PyTurboJPEG==1.8.3
 ruff==0.17.6
