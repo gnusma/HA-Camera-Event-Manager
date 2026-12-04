@@ -1186,3 +1186,45 @@ The repository is public on GitHub. At verification time its default
 branch still pointed to `0cd7dd0` and remote `hacs.json` returned HTTP 404.
 Installation from the updated GitHub branch is **NOT RUN** and requires
 the local changes to reach `main`. Production HA was outside this work.
+
+## Marketplace brand icon refinement — 2026-12-04
+
+The owner confirmed that the Marketplace installation succeeded and
+requested the camera icon with a lightning bolt. Updated
+`custom_components/ha_cem/brand/icon.png` with a small gold bolt.
+Used built-in ImageGen with the existing PNG as the edit reference,
+then sized the result to the standard 256 × 256 PNG. The image was
+decoded and checked for transparent corners, and the final icon was
+inspected visually.
+
+ImageGen prompt: Edit the supplied existing 256px Home Assistant custom
+integration icon. Preserve the exact square framing, dark navy
+rounded-square tile with transparent outside corners, camera position and
+size, cool white body, navy lens ring with turquoise center, navy
+indicator dot, and turquoise rear wedge. Add exactly one small flat
+golden-yellow lightning bolt in the empty upper-right part of the navy
+tile, entirely above the camera and fully inside the tile, approximately
+11% of the tile height, as a simple crisp zigzag silhouette readable at
+tiny UI sizes. All other elements, placements, shapes and original colors
+should stay as close to pixel-for-pixel as possible. Keep the original
+framing and tile filling the square. No text, gradients, shading, shadows,
+additional marks or decoration. Output square PNG with genuinely
+transparent exterior corners.
+
+Both installed integration brand views look up the same packaged icon.
+The Marketplace's pre-install image is supplied through the Home
+Assistant Brands catalog. The public catalog URL for `ha_cem/icon.png`
+returned HTTP 404 while the repository's existing icon returned HTTP 200.
+See the [Core brand handlers](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/components/brands/__init__.py)
+and [Marketplace brand image delivery](https://github.com/home-assistant/brands#marketplace-icons).
+
+Local checks passed with `.venv/Scripts/python.exe -m pytest -q`
+(4 passed) and `git diff --check`. An inline probe run with
+`/home/hacem/ha-cem-m0/stable-env/bin/python -` in the disposable WSL
+environment copied the package to a temporary HA configuration and called
+the Core 2026.12.0 Brands views over loopback. Both the Integration and
+Marketplace views returned HTTP 200 and bytes identical to the new PNG
+for `icon.png` and the `dark_icon@2x.png` fallback. The update is in the
+local working copy.
+The owner's installed instance and the public catalog were outside the
+test environment.
