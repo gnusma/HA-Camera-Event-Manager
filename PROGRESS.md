@@ -1965,3 +1965,22 @@ fixture and synthetic cameras.
   (`311d5f365abc681c849fe6010965745d84ab3b66ae9ec90b34f10de2aa44eea9`).
   The published `0.9.3` integration asset and checksum were restored to the
   regular local artifact folder from their previously verified public downloads.
+
+## Standalone App 0.9.4 published — 2026-12-05
+
+- The user confirmed they want a fresh GitHub install and explicitly approved
+  publication to the existing public App Store repository. Published the
+  checksummed `0.9.4` source bundle to its `main` branch at
+  `33c4c44c99fe9a26b319c9dc23e6044b07d7008b`, as a fast-forward from the public
+  `0.9.3` commit. The App keeps its existing slug and repository URL.
+- The local portable checks passed six tests. A fresh public clone using
+  `git -c credential.helper= clone --recursive --depth=1 --shallow-submodules`
+  without credential prompts passed. All public Git blobs matched the staged
+  release ZIP. Checked the public manifest for version `0.9.4`, Ingress, no
+  Bridge key field and a disabled default archive restore. The linked standalone
+  guide on the public source repository returned HTTP 200.
+- The clean user flow is App Store **Install → Start → Open Web UI** with
+  archive restore off. **Show in sidebar** and **Auto update** are available on
+  the App page. The disposable App test and outstanding site acceptance checks
+  are listed above. The release was published to the App repository only.
+  No production Home Assistant changes were made.
