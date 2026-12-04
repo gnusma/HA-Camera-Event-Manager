@@ -1,4 +1,5 @@
 import { html, LitElement, type PropertyValues } from "lit";
+import { icon } from "./icons";
 import { commonStyles } from "./styles";
 import type { PanelApi } from "./event-view";
 import type { Recipient } from "./domain";
@@ -117,7 +118,7 @@ class HealthView extends LitElement {
       <div class="row"><label class="field">Site<select @change=${(event: Event) => { this._site = (event.target as HTMLSelectElement).value; }}>
         <option value="">All sites</option>
         ${[...new Set([...(state?.sites ?? []), this._site])].filter(Boolean).map((site) => html`<option value=${site} .selected=${site === this._site}>${site}</option>`)}
-      </select></label><button @click=${() => void this.load()}>Refresh health</button><a href="/ha-cem/pauses">Mute health alerts in Pause Timers</a></div>
+      </select></label><button @click=${() => void this.load()}>${icon("refresh")}Refresh health</button><a href="/ha-cem/pauses">Mute health alerts in Pause Timers</a></div>
       ${this._error ? html`<p role="alert">${this._error}</p>` : !state ? html`<p role="status">Loading health…</p>` : ""}
       ${this._message ? html`<p role="status">${this._message}</p>` : ""}
       ${state?.limited ? html`<p role="alert">The configured monitoring limit has been reached.</p>` : ""}
@@ -139,7 +140,7 @@ class HealthView extends LitElement {
         <form class="row" @submit=${(event: SubmitEvent) => void this.test(event, target.id)}>
           <label class="field">${target.name}<select name="recipient" required>
             ${target.recipients.map((id) => html`<option value=${id}>${this.recipients.find((row) => row.id === id)?.name ?? "Configured destination"}</option>`)}
-          </select></label><button type="submit" ?disabled=${this._busy}>Send health test</button>
+          </select></label><button type="submit" ?disabled=${this._busy}>${icon("send-outline")}Send health test</button>
         </form>`)}</section>` : ""}`;
   }
 }

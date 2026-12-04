@@ -1,9 +1,13 @@
 import { css, html, LitElement, type PropertyValues, type TemplateResult } from "lit";
+import { icon } from "./icons";
 import { commonStyles } from "./styles";
 import { defaultPowerStatus, effectiveFrames, PRESETS, ref, relationships, STEPS, type Catalog, type EntityRef, type EntityRow, type LibraryItem, type LibraryValue, type Profile, type ReplayResult, type Validation } from "./domain";
 import "./entity-picker";
 import "./rule-replay";
 import type { PanelApi } from "./event-view";
+
+const STEP_ICONS = ["text-box-outline", "cctv", "link-variant", "lightning-bolt-outline", "filter-outline", "camera-outline", "database-outline", "bell-outline", "heart-pulse", "gesture-tap-button", "check-circle-outline", "clipboard-check-outline"];
+const NOTIFICATION_ACTIONS = [["Snapshot", "image-outline"], ["Archive", "archive-outline"], ["Live View", "video-outline"]];
 
 export class ProfileWizard extends LitElement {
   static properties = { profile: { attribute: false }, catalog: { attribute: false }, validation: { attribute: false }, baseline: { attribute: false }, step: { type: Number }, busy: { type: Boolean }, isTemplate: { type: Boolean }, cameraDefaults: { attribute: false },
@@ -74,8 +78,12 @@ export class ProfileWizard extends LitElement {
   private advanced(label: string, fields: TemplateResult) {
     return this.profile.mode === "advanced" ? fields : html`<details><summary>${label}</summary>${fields}</details>`;
   }
-  private picker(title: string, rows: EntityRow[], selected: EntityRef[], change: (refs: EntityRef[]) => void, groupByDevice = false) {
+  private picker(title: string, rows: EntityRow[], selected: EntityRef[], change: (refs: EntityRef[]) => void, groupByDevice = false, cameraPreviews = false) {
+    const blocked = cameraPreviews ? this.profile.cameras
+      .filter((camera) => ["battery", "solar"].includes(camera.power) || ["cloud", "hybrid"].includes(camera.connection))
+      .flatMap((camera) => [camera.ref.id, camera.capture.id, camera.live.id]) : [];
     return html`<ha-cem-entity-picker .title=${title} .rows=${rows} .selected=${selected} .catalog=${this.catalog} .groupByDevice=${groupByDevice}
+      .previewApi=${cameraPreviews ? this.api : undefined} .previewBlocked=${blocked}
       @entity-toggle=${(event: CustomEvent<EntityRow>) => {
         event.stopPropagation();
         const row = event.detail;
@@ -121,7 +129,7 @@ export class ProfileWizard extends LitElement {
       this.event("save-resource", item);
     }}>
       <label class="field">Reusable ${kind} name<input name="name" maxlength="120" required .value=${this.libraryEditing?.name ?? ""}></label>
-      <button ?disabled=${this.busy} type="submit">${this.libraryEditing ? "Update" : "Save reusable"} ${kind}</button>
+      <button ?disabled=${this.busy} type="submit">${icon("content-save-outline")}${this.libraryEditing ? "Update" : "Save reusable"} ${kind}</button>
     </form>`;
   }
 
@@ -137,14 +145,14 @@ export class ProfileWizard extends LitElement {
 
   private cameras() {
     const cameras = this.catalog.entities.filter((row) => row.domain === "camera");
-    return html`<p>Select one or more cameras. Streams and channels remain distinct even when they share an NVR device.</p>
+    return html`<p>Select one or more cameras. Streams and channels remain distinct even when they share an NVR device. Preview still requests one image on demand from a local, mains-powered camera.</p>
       ${this.resourcePicker("camera")}
       ${this.picker("Cameras", cameras, this.profile.cameras.map((camera) => camera.ref), (refs) => this.changeProfile((profile) => {
         profile.cameras = refs.map((selected) => profile.cameras.find((camera) => camera.ref.id === selected.id) ?? {
           ref: selected, capture: selected, live: selected, power: this.cameraDefaults.power as "unknown", connection: this.cameraDefaults.connection as "unknown", wake_allowed: false, frame_override: 0, request_budget: 0, request_warning_percent: 80, power_status: defaultPowerStatus(),
         });
         if (!profile.cameras.some((camera) => camera.ref.id === profile.primary_camera_id)) profile.primary_camera_id = profile.cameras[0]?.ref.id ?? "";
-      }))}
+      }), false, true)}
       ${this.profile.cameras.map((camera, index) => html`<fieldset><legend>${this.name(camera.ref.id)}</legend>
         <label class="check"><input type="radio" name="primary-camera" .checked=${this.profile.primary_camera_id === camera.ref.id} @change=${() => this.set("primary_camera_id", camera.ref.id)}>Primary camera</label>
         <div class="grid">${["capture", "live"].map((key) => html`<label class="field">${key === "capture" ? "Capture entity" : "Live-view entity"}<select .value=${camera[key as "capture" | "live"].id} @change=${(event: Event) => {
@@ -156,7 +164,7 @@ export class ProfileWizard extends LitElement {
           ${this.input("Frame override (0 = power-aware default)", `cameras.${index}.frame_override`, "number", 0, 10)}</div>
         ${this.check("Permit event-time wake-up", `cameras.${index}.wake_allowed`)}
         <p class="muted">Planned frames: ${effectiveFrames(this.profile, camera)}. Capture behavior depends on the selected camera integration.</p>
-        <button @click=${() => this.changeProfile((profile) => { profile.cameras.splice(index, 1); if (profile.primary_camera_id === camera.ref.id) profile.primary_camera_id = profile.cameras[0]?.ref.id ?? ""; })}>Remove camera reference</button>
+        <button @click=${() => this.changeProfile((profile) => { profile.cameras.splice(index, 1); if (profile.primary_camera_id === camera.ref.id) profile.primary_camera_id = profile.cameras[0]?.ref.id ?? ""; })}>${icon("minus-circle-outline")}Remove camera reference</button>
         ${this.saveResource("camera", index)}
       </fieldset>`)}`;
   }
@@ -171,7 +179,7 @@ export class ProfileWizard extends LitElement {
         <span>${entity.name} <small>${entity.entity_id}</small><br>${provenance.join("; ")} — suggestion, not a same-device match</span></label>`) : html`<p>No related-device suggestions.</p>`}
       <h3>Arbitrary external entities / sensors</h3>
       ${this.picker("External entities", this.catalog.entities, this.profile.entities, set)}
-      <h3>Selected references (including missing entities)</h3>${this.profile.entities.map((entity) => html`<p>${this.name(entity.id)} — ${entity.entity_id} <button @click=${() => set(this.profile.entities.filter((item) => item.id !== entity.id))}>Remove reference</button></p>`)}`;
+      <h3>Selected references (including missing entities)</h3>${this.profile.entities.map((entity) => html`<p>${this.name(entity.id)} — ${entity.entity_id} <button @click=${() => set(this.profile.entities.filter((item) => item.id !== entity.id))}>${icon("minus-circle-outline")}Remove reference</button></p>`)}`;
   }
 
   private triggers() {
@@ -184,7 +192,7 @@ export class ProfileWizard extends LitElement {
         if (row) this.changeProfile((profile) => profile.triggers.items.push({ ref: ref(row), kind: "state", from_value: "", to_value: "", attribute: "", duration: 0, camera_ids: [], threshold: "", comparison: "above" }));
         (event.target as HTMLSelectElement).value = "";
       }}><option value="">Choose an entity</option>${selected.map((row) => html`<option value=${row.id}>${row.entity_id}</option>`)}</select></label>` : html`<p>Select trigger references in Related Entities first. Empty trigger plans may still be saved as disabled drafts.</p>`}
-      <button @click=${() => this.changeProfile((profile) => profile.triggers.items.push({ kind: "bus", event_type: "", from_value: "", to_value: "", attribute: "", duration: 0, camera_ids: [], threshold: "", comparison: "above" }))}>Add event-bus trigger</button>
+      <button @click=${() => this.changeProfile((profile) => profile.triggers.items.push({ kind: "bus", event_type: "", from_value: "", to_value: "", attribute: "", duration: 0, camera_ids: [], threshold: "", comparison: "above" }))}>${icon("plus-circle-outline")}Add event-bus trigger</button>
       ${this.profile.triggers.items.map((trigger, index) => html`<fieldset><legend>${trigger.ref?.entity_id ?? "Event bus"}</legend><div class="grid">
         ${trigger.ref ? this.select("Trigger type", `triggers.items.${index}.kind`, ["state", "numeric", "attribute", "event"]) : this.input("Exact HA event type", `triggers.items.${index}.event_type`)}
         ${this.input("Event label", `triggers.items.${index}.label`)}
@@ -194,7 +202,7 @@ export class ProfileWizard extends LitElement {
         ${["state", "attribute", "numeric"].includes(trigger.kind) ? this.input("Duration (seconds)", `triggers.items.${index}.duration`, "number", 0, 86400) : ""}
         ${trigger.kind === "numeric" ? html`${this.input("Numeric threshold", `triggers.items.${index}.threshold`)}${this.select("Comparison", `triggers.items.${index}.comparison`, ["above", "below"])}` : ""}</div>
         ${this.profile.triggers.mapping === "explicit" ? this.profile.cameras.map((camera) => html`<label class="check"><input type="checkbox" .checked=${trigger.camera_ids.includes(camera.ref.id)} @change=${() => this.set(`triggers.items.${index}.camera_ids`, trigger.camera_ids.includes(camera.ref.id) ? trigger.camera_ids.filter((id) => id !== camera.ref.id) : [...trigger.camera_ids, camera.ref.id])}>${this.name(camera.ref.id)}</label>`) : ""}
-        <button @click=${() => this.changeProfile((profile) => profile.triggers.items.splice(index, 1))}>Remove trigger plan</button></fieldset>`)}`;
+        <button @click=${() => this.changeProfile((profile) => profile.triggers.items.splice(index, 1))}>${icon("minus-circle-outline")}Remove trigger plan</button></fieldset>`)}`;
   }
 
   private conditions() {
@@ -236,8 +244,8 @@ export class ProfileWizard extends LitElement {
   private captureTest() {
     const primary = this.profile.cameras.find((camera) => camera.ref.id === this.profile.primary_camera_id);
     const permitted = primary?.power === "mains" || (["battery", "solar"].includes(primary?.power ?? "") && primary?.wake_allowed);
-    return html`<div class="buttons"><button ?disabled=${!permitted || this.profile.capture.method === "unsupported" || this.busy} @click=${() => this.event("test-event", { kind: "snapshot" })}>Test snapshot</button>
-      ${this.testEvent ? html`<a class="action" href=${`/ha-cem/event/${this.testEvent}`} target="_blank" rel="noopener">Open test event</a>` : ""}</div>`;
+    return html`<div class="buttons"><button ?disabled=${!permitted || this.profile.capture.method === "unsupported" || this.busy} @click=${() => this.event("test-event", { kind: "snapshot" })}>${icon("camera-outline")}Test snapshot</button>
+      ${this.testEvent ? html`<a class="action" href=${`/ha-cem/event/${this.testEvent}`} target="_blank" rel="noopener">${icon("image-outline")}Open test event</a>` : ""}</div>`;
   }
 
   private notificationTest(kind: "push" | "email") {
@@ -250,7 +258,7 @@ export class ProfileWizard extends LitElement {
       if (typeof target === "string") this.event("test-event", { kind, target });
     }}><label class="field">Test ${kind} destination<select name="target" required>
       ${destinations.map((id) => html`<option value=${id}>${this.catalog.recipients.find((row) => row.id === id)?.name ?? id}</option>`)}</select></label>
-      <button type="submit" ?disabled=${this.busy}>Test ${kind}</button></form>`;
+      <button type="submit" ?disabled=${this.busy}>${icon("send-outline")}Test ${kind}</button></form>`;
   }
 
   private storage() {
@@ -261,7 +269,7 @@ export class ProfileWizard extends LitElement {
       <div class="grid">${this.input("Retention (days)", "storage.retention_days", "number", 0, 3650)}${this.input("Average JPEG size (KB, estimate)", "storage.average_jpeg_kb", "number", 1, 20000)}
         ${this.input("Estimated events per day", "storage.events_per_day", "number", 0, 100000)}${this.input("Quota plan (MB, 0 = unset)", "storage.quota_mb", "number", 0, 10000000)}</div>
       <p>Set retention to 0 to inherit the archive policy. Estimated use over ${days} days is ${Math.round(estimate).toLocaleString("en")} MB.</p>
-      <button ?disabled=${!this.api || this._storageBusy} @click=${() => void this.verifyStorage()}>Test managed storage</button>
+      <button ?disabled=${!this.api || this._storageBusy} @click=${() => void this.verifyStorage()}>${icon("harddisk")}Test managed storage</button>
       ${this._storageResult ? html`<p role="status">${this._storageResult}</p>` : ""}
       <p><a href="/ha-cem/storage" target="_blank" rel="noopener">Open storage and cleanup preview in a new tab</a></p>`;
   }
@@ -313,8 +321,8 @@ export class ProfileWizard extends LitElement {
       <h3>CAM16 Classic — illustrative preview</h3>${this.input("Title template (approved variables only at future runtime)", "notifications.title")}
       ${this.input("Message template", "notifications.message")}${this.select("Group delivery", "notifications.delivery", ["group", "per_camera"])}${this.check("Send a progressive push update when the first frame is saved", "notifications.progressive")}
       ${this.select("Notification tag policy", "notifications.tag_mode", ["event", "camera"], ["Keep each event separate", "Replace the latest notification for this scope"])}
-      <div class="preview"><strong>${notification.title}</strong><p>${notification.message}</p><p>Inline preview uses the saved event frame.</p><div class="row">${["Snapshot", "Archive", "Live View"].map((name) => html`<button disabled>${name}</button>`)}</div><p>Default: Security channel · high priority · TTL 0 · final last-valid frame</p></div>
-      <div class="buttons"><button @click=${() => this.changeProfile((profile) => { profile.notifications.title = "{camera_name} - {event_name}"; profile.notifications.message = "{event_name} | {actual_saved_count} snapshots saved | {local_time}"; profile.notifications.template = "cam16_classic"; profile.notifications.progressive = false; })}>Reset to CAM16 Defaults</button>
+      <div class="preview"><strong>${notification.title}</strong><p>${notification.message}</p><p>Inline preview uses the saved event frame.</p><div class="row">${NOTIFICATION_ACTIONS.map(([name, symbol]) => html`<button disabled>${icon(symbol)}${name}</button>`)}</div><p>Default: Security channel · high priority · TTL 0 · final last-valid frame</p></div>
+      <div class="buttons"><button @click=${() => this.changeProfile((profile) => { profile.notifications.title = "{camera_name} - {event_name}"; profile.notifications.message = "{event_name} | {actual_saved_count} snapshots saved | {local_time}"; profile.notifications.template = "cam16_classic"; profile.notifications.progressive = false; })}>${icon("restore")}Reset to CAM16 Defaults</button>
       </div>
       ${this.notificationTest("push")}${this.notificationTest("email")}
       ${this.testEvent ? html`<p>Notification tests can attach frames from the <a href=${`/ha-cem/event/${this.testEvent}`} target="_blank" rel="noopener">last test event</a>.</p>` : ""}
@@ -366,7 +374,7 @@ export class ProfileWizard extends LitElement {
       ${this.picker("Existing scripts", this.catalog.entities.filter((row) => row.domain === "script"), this.profile.actions, (refs) => this.set("actions", refs))}`;
   }
   private validationView() {
-    return html`<button class="primary" @click=${() => this.event("validate-draft")}>Validate draft references</button>
+    return html`<button class="primary" @click=${() => this.event("validate-draft")}>${icon("check-circle-outline")}Validate draft references</button>
       <p>Checks live registry references and staged configuration only. Failed checks never activate anything and do not prevent saving a disabled draft.</p>
       ${this.validation ? html`<h3>${this.validation.valid_for_review ? "References ready for review" : "Review needs attention"}</h3>
         ${this.validation.errors.length || this.validation.rule_errors?.length ? html`<ul role="alert">${[...this.validation.errors, ...(this.validation.rule_errors ?? [])].map((error) => html`<li>${error}</li>`)}</ul>` : ""}
@@ -389,7 +397,7 @@ export class ProfileWizard extends LitElement {
         <dt>Pause default</dt><dd>${profile.notifications.pause_hours} hours, ${profile.notifications.pause_channel}, ${profile.notifications.pause_scope} scope (runtime unavailable)</dd>
         <dt>Effective state</dt><dd>Disabled draft — no active monitoring or notifications</dd>
       </dl>${changed.length ? html`<p>Changed since saved: ${changed.join(", ")}. Saving increments the revision; stale revisions are rejected.</p>` : ""}
-      ${this.validationView()}<button ?disabled=${!this.canApply || !this.validation?.activation_allowed || this.busy} @click=${() => this.event("commit-rule")}>Commit saved draft as evaluation rule</button>
+      ${this.validationView()}<button ?disabled=${!this.canApply || !this.validation?.activation_allowed || this.busy} @click=${() => this.event("commit-rule")}>${icon("check-bold")}Commit saved draft as evaluation rule</button>
       <p>Save your changes before committing. Enable passive evaluation from Rules.</p>`;
   }
 
@@ -398,11 +406,11 @@ export class ProfileWizard extends LitElement {
     const views = [() => this.general(), () => this.cameras(), () => this.related(), () => this.triggers(), () => this.conditions(), () => this.capture(), () => this.storage(), () => this.notifications(), () => this.health(), () => this.actions(), () => this.validationView(), () => this.review()];
     return html`<h2 tabindex="-1">Monitoring Profile Wizard${this.isTemplate ? " — Template" : ""}</h2>
       <p class="notice">A draft can be tested explicitly. Capture and delivery from live signals require a separate confirmation in Rules.</p>
-      <nav aria-label="Wizard steps">${STEPS.map((name, index) => html`<button aria-current=${this.step === index + 1 ? "step" : "false"} @click=${() => this.event("step-change", index + 1)}>${index + 1}. ${name}</button>`)}</nav>
+      <nav aria-label="Wizard steps">${STEPS.map((name, index) => html`<button aria-current=${this.step === index + 1 ? "step" : "false"} @click=${() => this.event("step-change", index + 1)}>${icon(STEP_ICONS[index])}${index + 1}. ${name}</button>`)}</nav>
       <section aria-label=${STEPS[this.step - 1]}><h3>Step ${this.step}: ${STEPS[this.step - 1]}</h3>${views[this.step - 1]()}</section>
-      <footer><button ?disabled=${this.step === 1} @click=${() => this.event("step-change", this.step - 1)}>Back</button><button ?disabled=${this.step === 12} @click=${() => this.event("step-change", this.step + 1)}>Next</button>
-        ${this.libraryEditing ? "" : html`<button class="primary" ?disabled=${this.busy} @click=${() => this.save(false)}>Save disabled draft</button><button ?disabled=${this.busy} @click=${() => this.save(true)}>Save as template</button>`}
-        <button @click=${() => this.event("cancel-wizard")}>Cancel without changes</button></footer>`;
+      <footer><button ?disabled=${this.step === 1} @click=${() => this.event("step-change", this.step - 1)}>${icon("chevron-left")}Back</button><button ?disabled=${this.step === 12} @click=${() => this.event("step-change", this.step + 1)}>${icon("chevron-right")}Next</button>
+        ${this.libraryEditing ? "" : html`<button class="primary" ?disabled=${this.busy} @click=${() => this.save(false)}>${icon("content-save-outline")}Save disabled draft</button><button ?disabled=${this.busy} @click=${() => this.save(true)}>${icon("content-copy")}Save as template</button>`}
+        <button @click=${() => this.event("cancel-wizard")}>${icon("close")}Cancel without changes</button></footer>`;
   }
   private save(asTemplate: boolean) {
     const invalid = [...this.shadowRoot!.querySelectorAll<HTMLInputElement>("input, textarea, select")]

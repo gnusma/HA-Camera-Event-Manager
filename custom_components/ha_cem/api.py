@@ -26,6 +26,7 @@ from .schema import (
     MAX_BODY,
     PROFILE,
     RECORD_ID,
+    REF,
     REPLAY,
     REVISION,
     RULE_MODE,
@@ -482,6 +483,52 @@ def jpeg_response(view: BaseView, data: bytes, as_json: bool) -> web.Response:
     return private(response)
 
 
+class CameraPreviewView(BaseView):
+    url = "/api/ha_cem/camera_preview"
+    name = "api:ha_cem:camera_preview"
+
+    @require_admin
+    @errors
+    async def post(self, request: web.Request) -> web.Response:
+        data = vol.Schema(
+            {
+                vol.Required("camera"): REF,
+                vol.Required("confirmed_local_mains"): vol.All(bool, vol.In([True])),
+            }
+        )(await body(request))
+        runtime = self.runtime()
+        key = data["camera"]["id"]
+        repository = runtime.repository
+        cameras = [
+            camera
+            for kind in ("drafts", "rules")
+            for record in repository.records(kind)
+            for camera in record["profile"]["cameras"]
+        ] + [
+            item["value"]
+            for item in repository.records("library")
+            if item["kind"] == "camera"
+        ]
+        if any(
+            key in (camera["ref"]["id"], camera["capture"]["id"], camera["live"]["id"])
+            and (
+                camera["power"] in {"battery", "solar"}
+                or camera["connection"] in {"cloud", "hybrid"}
+            )
+            for camera in cameras
+        ):
+            raise RequestError("preview_power_policy", 422)
+        if any(
+            pause["channel"] == "capture"
+            and (pause["scope"], pause["scope_id"]) in {("global", ""), ("camera", key)}
+            for pause in await runtime.events.pauses.active()
+        ):
+            raise RequestError("preview_capture_paused", 409)
+        return jpeg_response(
+            self, await runtime.events.adapters.preview(data["camera"]), True
+        )
+
+
 class FrameView(BaseView):
     url = "/api/ha_cem/events/{event_id:[0-9a-f]{32}}/frames/{frame_id:[0-9a-f]{32}}"
     name = "api:ha_cem:frame"
@@ -756,6 +803,7 @@ def async_register_api(hass: HomeAssistant, state: IntegrationState) -> None:
         EventListView,
         EventChoicesView,
         ExactEventView,
+        CameraPreviewView,
         FrameView,
         ArchiveView,
         HealthView,

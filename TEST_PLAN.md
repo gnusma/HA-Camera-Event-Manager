@@ -159,5 +159,7 @@ See [M5 verification](docs/M5_ACCEPTANCE.md) and the executed results in
 | R11 Remote and site acceptance | Published version display, GitHub CI, HA OS, Android over LAN/Cloudflare and physical camera/provider tests. | NOT RUN |
 | R01 Native Back arrow | Back to the preceding HA page, fallback to the default dashboard on a direct link, Back from the Wizard, desktop and narrow layouts, cancelled departure with unsaved edits. | PASS on both Core targets and in component tests |
 | R10 Panel status handling | Unavailable status still leaves Back available. Compatible API schemas accept earlier milestone labels. Unsupported status has separate retry guidance. | PASS in component tests |
+| R01 Native controls and refresh feedback | Home Assistant icons render in the native shell. Manual discovery shows progress, completion time or failure. | PASS on both Core targets and in component tests |
+| R03 Camera identification | The Wizard requests no still when opened and one only after confirmation for the selected synthetic substream. Check authorization, saved battery policy, capture pause, and stream-backed rejection. | PASS on both Core targets and in HA fixtures |
 
 See the [M6 runbook](docs/M6_ACCEPTANCE.md) and [PROGRESS.md](PROGRESS.md).

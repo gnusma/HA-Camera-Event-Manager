@@ -7,9 +7,10 @@ from uuid import uuid4
 
 from homeassistant.components.camera import async_get_image, get_camera_from_entity_id
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
-from .event_store import EventStore
+from .event_store import EventStore, jpeg_thumbnail
 from .health_db import take_request
 from .repository import RequestError
 
@@ -56,6 +57,7 @@ class CaptureAdapters:
         self.store = store
         self.workers = asyncio.Semaphore(4)
         self.camera_locks = [asyncio.Lock() for _ in range(64)]
+        self.preview_lock = asyncio.Lock()
         self.limits: dict[str, int] = {}
 
     def configure(self, rules: list[dict]) -> None:
@@ -73,6 +75,42 @@ class CaptureAdapters:
         shared = self.limits.get(key, 0)
         limit = min(requested, shared) if requested and shared else requested or shared
         await self.store.run(take_request, key, int(time() // 60), limit)
+
+    async def preview(self, ref: dict) -> bytes:
+        """Request one native still from an explicitly confirmed local mains camera."""
+        entity_id = resolve_entity(self.hass, ref, "camera")
+        entry = er.async_get(self.hass).async_get(entity_id)
+        if entity_id != ref["entity_id"] or (
+            entry and ref["id"] != f"registry:{entry.id}"
+        ):
+            raise RequestError("preview_reference_changed", 422)
+        if self.preview_lock.locked():
+            raise RequestError("preview_busy", 409)
+        key = ref["id"]
+        async with (
+            asyncio.timeout(8),
+            self.preview_lock,
+            self.camera_locks[hash(key) % len(self.camera_locks)],
+            self.workers,
+        ):
+            try:
+                camera = get_camera_from_entity_id(self.hass, entity_id)
+            except HomeAssistantError:
+                raise RequestError("native_still_unavailable", 422) from None
+            if camera.use_stream_for_stills or not camera.is_on:
+                raise RequestError("native_still_unavailable", 422)
+            await self.store.run(
+                take_request, key, int(time() // 60), self.limits.get(key, 0)
+            )
+            try:
+                data = await camera.async_camera_image(width=240, height=160)
+            except TimeoutError:
+                raise
+            except Exception:
+                raise RequestError("native_still_unavailable", 422) from None
+            if not data:
+                raise RequestError("native_still_unavailable", 422)
+            return await self.hass.async_add_executor_job(jpeg_thumbnail, data)
 
     def _output(self, event_id: str) -> Path:
         target = self.store.path(event_id, uuid4().hex)

@@ -5,11 +5,12 @@ import fcntl
 import resource
 import shutil
 import sqlite3
+from base64 import b64decode
 from contextlib import closing
 from datetime import UTC, datetime
 from statistics import median
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -19,9 +20,64 @@ from custom_components.ha_cem.repository import RequestError
 from custom_components.ha_cem.schema import PROFILE
 from scripts.archive_backup import DATABASE, STORE, backup, restore
 from tests.fixtures.ha_cem_fixture.camera import jpeg
-from tests.ha.test_m1 import start
+from tests.ha.test_m1 import reference, start
+from tests.ha.test_m2 import save_draft
 from tests.ha.test_m3 import profile_for
 from tests.ha.test_m4 import event_at, persist
+
+
+async def test_camera_preview_requires_admin_and_local_mains_confirmation(
+    hass, hass_client, hass_read_only_access_token, hass_client_no_auth, monkeypatch
+):
+    _, discovery = await start(hass)
+    client = await hass_client()
+    reader = await hass_client(hass_read_only_access_token)
+    anonymous = await hass_client_no_auth()
+    route = "/api/ha_cem/camera_preview"
+    camera = reference(discovery["rows"]["yard"])
+    data = {"camera": camera, "confirmed_local_mains": True}
+    still = AsyncMock(return_value=jpeg(42))
+    camera_entity = SimpleNamespace(
+        use_stream_for_stills=False, is_on=True, async_camera_image=still
+    )
+    monkeypatch.setattr(
+        "custom_components.ha_cem.capture.get_camera_from_entity_id",
+        lambda *_: camera_entity,
+    )
+    assert (await anonymous.post(route, json=data)).status == 401
+    assert (await reader.post(route, json=data)).status in {401, 403}
+    assert (await client.post(route, json={"camera": camera})).status == 400
+    still.assert_not_awaited()
+
+    response = await client.post(route, json=data)
+    assert response.status == 200
+    assert response.headers["Cache-Control"] == "private, no-store"
+    assert b64decode((await response.json())["jpeg"]).startswith(b"\xff\xd8")
+    still.assert_awaited_once_with(width=240, height=160)
+    engine = hass.data[DOMAIN].runtime.events
+    assert (await engine.store.gallery({}))["events"] == []
+
+    camera_entity.use_stream_for_stills = True
+    response = await client.post(route, json=data)
+    assert response.status == 422
+    camera_entity.use_stream_for_stills = False
+
+    active_pause = [{"channel": "capture", "scope": "global", "scope_id": ""}]
+    with patch.object(engine.pauses, "active", AsyncMock(return_value=active_pause)):
+        response = await client.post(route, json=data)
+    assert response.status == 409
+    assert (await response.json())["code"] == "preview_capture_paused"
+
+    profile = profile_for(discovery)
+    profile["cameras"][0].update(
+        ref=camera, live=camera, capture=camera, power="battery"
+    )
+    profile["primary_camera_id"] = camera["id"]
+    await save_draft(client, {"profile": profile})
+    blocked = await client.post(route, json=data)
+    assert blocked.status == 422
+    assert (await blocked.json())["code"] == "preview_power_policy"
+    still.assert_awaited_once_with(width=240, height=160)
 
 
 async def test_archive_backup_restore(hass, tmp_path, monkeypatch):

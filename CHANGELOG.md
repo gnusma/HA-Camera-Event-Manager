@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.2 — Controls and camera identification
+
+- Added native Home Assistant Material Design icons to panel actions,
+  navigation and Wizard controls.
+- Refresh discovery shows progress, completion time or failure.
+- Added an on-demand still-image thumbnail for the exact camera entity in
+  Cameras and the Wizard. Requires administrator confirmation of a local,
+  mains-powered camera and native JPEG support.
+
 ## 0.9.1 — Panel navigation and discovery feedback
 
 - Added a Back arrow in the native panel header, including the narrow layout.

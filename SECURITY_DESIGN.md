@@ -1,5 +1,15 @@
 # Security and privacy design
 
+## Camera identification preview
+
+The admin-only preview accepts a current camera entity reference and explicit
+local-mains confirmation. It checks saved camera power and connection
+policies, rejects stream-backed stills, honors global and camera capture
+pauses, and shares the camera locks and request budgets with event capture.
+The response contains one bounded JPEG thumbnail with private no-store
+headers. The operation creates no event or notification and retains the
+thumbnail only in the current browser view.
+
 ## M6 release and backup boundary
 
 The manual-install ZIP uses a fixed package root and an allowlist for assets.

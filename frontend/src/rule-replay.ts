@@ -1,4 +1,5 @@
 import { html, LitElement } from "lit";
+import { icon } from "./icons";
 import { commonStyles } from "./styles";
 import type { ReplayInput, ReplayResult, Trigger } from "./domain";
 
@@ -61,11 +62,11 @@ export class RuleReplay extends LitElement {
             ${trigger?.kind === "bus" ? "" : html`
               ${trigger?.kind === "event" ? "" : html`<label class="field">Before<input maxlength="255" .value=${sample.before} @change=${(e: Event) => this.set(i, { before: (e.target as HTMLInputElement).value })}></label>`}
               <label class="field">${trigger?.kind === "event" ? "Event value" : "After"}<input maxlength="255" .value=${sample.after} @change=${(e: Event) => this.set(i, { after: (e.target as HTMLInputElement).value })}></label>`}
-            </div>${this.samples.length > 1 ? html`<button type="button" @click=${() => { this.samples = this.samples.filter((_, n) => n !== i); }}>Remove signal ${i + 1}</button>` : ""}</fieldset>`;
+            </div>${this.samples.length > 1 ? html`<button type="button" @click=${() => { this.samples = this.samples.filter((_, n) => n !== i); }}>${icon("minus-circle-outline")}Remove signal ${i + 1}</button>` : ""}</fieldset>`;
         })}
         ${this.conditionRefs.length ? html`<details><summary>Override condition states</summary>${this.conditionRefs.map((ref) => html`<label class="field">${ref.entity_id}<input maxlength="255" placeholder="Use current state" @change=${(e: Event) => { this.overrides = { ...this.overrides, [ref.id]: (e.target as HTMLInputElement).value }; }}></label>`)}</details>` : ""}
-        <div class="buttons"><button type="button" ?disabled=${this.samples.length >= 16} @click=${() => { this.samples = [...this.samples, emptySample()]; }}>Add signal</button>
-        <button class="primary" type="submit" ?disabled=${this.busy || this.samples.some((item) => item.trigger > this.triggers.length)}>Run dry run</button></div>
+        <div class="buttons"><button type="button" ?disabled=${this.samples.length >= 16} @click=${() => { this.samples = [...this.samples, emptySample()]; }}>${icon("plus-circle-outline")}Add signal</button>
+        <button class="primary" type="submit" ?disabled=${this.busy || this.samples.some((item) => item.trigger > this.triggers.length)}>${icon("play-circle-outline")}Run dry run</button></div>
       </form>
       ${this.result ? html`<section aria-label="Dry-run results"><h3>Simulated results</h3>${this.result.results.map((entry) => html`<article class="card">
         <p>+${entry.offset}s · <strong>${entry.status.replaceAll("_", " ")}</strong></p>

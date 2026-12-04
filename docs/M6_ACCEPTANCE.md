@@ -1,6 +1,6 @@
 # M6 release runbook
 
-The candidate is `0.9.1`. Core `2026.10.4` is the minimum and Core
+The candidate is `0.9.2`. Core `2026.10.4` is the minimum and Core
 `2026.12.0` is the stable disposable test target. The integration keeps
 archive schema 3 and the existing Store format from M5.
 
@@ -16,7 +16,7 @@ python -m ruff check custom_components tests scripts
 python -m ruff format --check custom_components tests scripts
 python -m pytest -q
 npm audit --prefix frontend --omit=dev --audit-level=high
-python scripts/build-release.py --tag 0.9.1
+python scripts/build-release.py --tag 0.9.2
 ```
 
 The ZIP and SHA-256 file are in `.ha-cem-dev/artifacts/`. CI builds the same
@@ -90,11 +90,11 @@ site testing.
 1. Review the [changelog](../CHANGELOG.md), approve the license and confirm
    which verified commit to publish.
 2. After publication is authorized, publish a GitHub Release titled
-   **Camera Event Manager 0.9.1**, with tag `0.9.1` on that commit. Attach
+   **Camera Event Manager 0.9.2**, with tag `0.9.2` on that commit. Attach
    the ZIP and SHA-256 file for manual installs.
 3. Check Marketplace in a disposable HA 2026.11+ installation. Verify
-   **Latest version** shows `0.9.1`, then install it and verify **Installed
-   version** shows `0.9.1`. Save an update screenshot without installation
+   **Latest version** shows `0.9.2`, then install it and verify **Installed
+   version** shows `0.9.2`. Save an update screenshot without installation
    identifiers. If the repository follows the default branch by explicit
    selection, select the numbered release in the repository's version menu.
    Allow for the documented update interval of custom repositories added

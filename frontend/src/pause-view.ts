@@ -1,4 +1,5 @@
 import { html, LitElement, type PropertyValues } from "lit";
+import { icon } from "./icons";
 import { commonStyles } from "./styles";
 import type { Catalog } from "./domain";
 import type { PanelApi } from "./event-view";
@@ -122,13 +123,13 @@ export class PauseView extends LitElement {
           ${presets.map((value) => html`<option value=${value} .selected=${this._minutes === value}>${value < 60 ? `${value} minutes` : `${value / 60} hours`}</option>`)}</select></label>
         <label class="field">Duration (minutes)<input type="number" min="1" max="10080" .value=${String(this._minutes)} @change=${(e: Event) => { this._minutes = Number((e.target as HTMLInputElement).value); }}></label>
         </div>${entity ? html`<p>State: ${entity.state ?? "Unavailable"} · Motion: ${motion?.state ?? "Not provided"} · Battery: ${battery?.state ?? "Not provided"}</p>` : ""}
-        <div class="buttons"><button ?disabled=${this._busy} @click=${() => void this.change("pause")}>Pause</button>
-          <button ?disabled=${this._busy} @click=${() => void this.change("disable")}>Disable indefinitely</button></div>
+        <div class="buttons"><button ?disabled=${this._busy} @click=${() => void this.change("pause")}>${icon("pause")}Pause</button>
+          <button ?disabled=${this._busy} @click=${() => void this.change("disable")}>${icon("pause-octagon-outline")}Disable indefinitely</button></div>
       </section>
       <h3>Active pauses</h3>${this._rows.pauses.length ? this._rows.pauses.map((row) => html`<article class="card">
         <h4>${row.scope} · ${this.label(row.scope, row.scope_id)}</h4><p>${row.channel} · ${this.remaining(row)}</p>
-        <div class="buttons"><button ?disabled=${this._busy || !row.expires_at} @click=${() => void this.change("extend", row)}>Change duration from now</button>
-        <button ?disabled=${this._busy} @click=${() => void this.change("resume", row)}>Resume now</button></div>
+        <div class="buttons"><button ?disabled=${this._busy || !row.expires_at} @click=${() => void this.change("extend", row)}>${icon("timer-edit-outline")}Change duration from now</button>
+        <button ?disabled=${this._busy} @click=${() => void this.change("resume", row)}>${icon("play")}Resume now</button></div>
       </article>`) : html`<p>Notifications ON · No active pause</p>`}` : html`<p role="status">Loading pauses…</p>`}`;
   }
 }

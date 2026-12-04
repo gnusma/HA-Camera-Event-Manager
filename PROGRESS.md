@@ -1,6 +1,6 @@
 # Development progress
 
-Checkpoint 2026-12-04. **M6 candidate 0.9.1 adds the native Back arrow. Publication and site acceptance remain pending.** Earlier entries are preserved as history.
+Checkpoint 2026-12-04. **M6 candidate 0.9.2 adds native icons, discovery progress and on-demand camera thumbnails. Publication and site acceptance remain pending.** Earlier entries are preserved as history.
 
 | Milestone | Status | Evidence |
 |---|---|---|
@@ -1447,3 +1447,71 @@ not identify the failed API request or the live installation's state.
 - Live installation, on-device Android acceptance and publication are
   pending. The patch can be rolled back with the previous package and its
   matching backup if needed, as described in [Installation](INSTALLATION.md).
+
+## M6 panel patch 0.9.2 — 2026-12-04
+
+### Decisions
+
+- Add Home Assistant's built-in `ha-icon` with MDI names to action buttons,
+  panel navigation and Wizard steps. Keep visible labels and screen-reader
+  names. There is no new icon dependency.
+  [Home Assistant icon component](https://github.com/home-assistant/frontend/blob/dev/src/components/ha-icon.ts)
+- Manual discovery refresh reports progress, completion time or failure.
+  A click during an existing refresh observes that same request. Background
+  refreshes retain the latest successful manual refresh timestamp.
+- Add **Preview still** per camera entity in Cameras and Wizard step 2.
+  Identify the exact registered stream or channel by its stable HA
+  reference. Confirm local mains power before requesting one native
+  JPEG. Reject configured battery, solar, cloud and hybrid entities,
+  disabled or unavailable entities, stream-backed still sources and
+  global or camera capture pauses. Do not fetch any image on page render
+  or discovery. Use HA's native still method, shared capture workers and
+  request budgets, and resize the result in the executor. The response is
+  private and creates no event or notification. Archive schema remains 3.
+  [Core camera image contract](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/components/camera/__init__.py)
+
+### Files
+
+- UI: `frontend/src/icons.ts`, `camera-preview.ts`, `entity-picker.ts`,
+  `ha-cem-panel.ts`, `styles.ts`, `wizard.ts`, `event-view.ts`,
+  `health-view.ts`, `pause-view.ts`, `rule-replay.ts` and `storage-view.ts`.
+- Backend: `custom_components/ha_cem/api.py` and `capture.py`.
+- Version and build: `custom_components/ha_cem/const.py`,
+  `manifest.json`, bundled `frontend/ha-cem-panel.js`, and frontend
+  `package.json` and `package-lock.json`.
+- Verification: `frontend/test/panel.test.ts`,
+  `frontend/ha-test/native-panel.spec.ts`, and `tests/ha/test_m6.py`.
+- Documentation: `API_SPECIFICATION.md`, `CHANGELOG.md`, `INSTALLATION.md`, `README.md`,
+  `SECURITY_DESIGN.md`, `TEST_PLAN.md`, `docs/M6_ACCEPTANCE.md`
+  and `PROGRESS.md`.
+
+### Checks and remaining gates
+
+- `node .tools/npm/bin/npm-cli.js run check --prefix frontend` passed lint,
+  type checking, 12 component tests and the build. Portable pytest passed
+  all 5 tests. Ruff and `git diff --check` passed. Source audit covered
+  all 62 lines declaring buttons. The named icons use the built-in HA icon
+  element, and the synthetic browser test verifies a rendered preview icon.
+  The upstream MDI names check found 59 distinct valid names.
+- `python -m pytest -q tests/ha --tb=short --show-capture=no` passed all
+  63 tests in the minimum Core environment. The first new test referenced
+  a camera counter initialized only by the disposable browser fixture.
+  The fixture test now substitutes the native camera method and proves
+  the endpoint never calls it for anonymous, reader, unconfirmed,
+  stream-backed, paused or configured battery requests.
+- `npm run test:ha -- native-panel.spec.ts` passed on the disposable
+  Core 2026.10.4 and 2026.12.0. It verified that entering the Wizard made zero camera
+  requests and that the one confirmed request went to the exact synthetic
+  substream. An initial assertion used a non-relative Playwright locator.
+  The corrected locator passed. Evidence is under
+  `.ha-cem-dev/evidence/0.9.2/`. The minimum Core readiness wait initially
+  timed out during the WSL cold start. The rerun passed after Core booted.
+  Stopped both disposable instances and confirmed loopback ports 18123 and
+  2525 are closed.
+- `python scripts/build-release.py --tag 0.9.2` generated
+  `.ha-cem-dev/artifacts/ha-cem-0.9.2.zip` and its SHA-256 file. Expected
+  SHA-256: `e88898d0b41fdb0a8d28b38d6e75dd683a3dbfd576c02dafbb064c0a0d836981`.
+- Physical cameras, Android over LAN and Cloudflare and public Marketplace
+  remain NOT RUN. Vendor-specific JPEG behavior must be checked on the
+  chosen test devices. Rollback uses matching code and a backup as described
+  in [Installation](INSTALLATION.md). Publication still requires approval.

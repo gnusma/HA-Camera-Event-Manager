@@ -1,4 +1,5 @@
 import { html, LitElement, type PropertyValues } from "lit";
+import { icon } from "./icons";
 import { commonStyles } from "./styles";
 import type { PanelApi } from "./event-view";
 
@@ -133,7 +134,7 @@ export class StorageView extends LitElement {
     const busy = this._busy;
     const cameras = this.cameras;
     return html`<h2>Storage and Retention</h2>
-      <button ?disabled=${busy} @click=${() => void this.refresh()}>Refresh storage</button>
+      <button ?disabled=${busy} @click=${() => void this.refresh()}>${icon("refresh")}Refresh storage</button>
       ${this._error ? html`<p class="notice error" role="alert">${this._error}</p>` : ""}
       ${this._message ? html`<p class="notice" role="status">${this._message}</p>` : ""}
       ${status && policy ? html`<section><h3>Private managed archive</h3>
@@ -151,25 +152,25 @@ export class StorageView extends LitElement {
             ${cameras.map((camera) => html`<label class="field">${camera.name} retention days
               <input name=${`camera_${camera.id}`} type="number" min="0" max="3650" .value=${String(policy.camera_days[camera.id] ?? 0)}></label>`)}
           </details>` : ""}
-          <button ?disabled=${busy} type="submit">Save archive policy</button>
+          <button ?disabled=${busy} type="submit">${icon("content-save-outline")}Save archive policy</button>
         </form></section>` : ""}
-      <section><h3>Retention preview</h3><button ?disabled=${busy} @click=${() => this.cleanup("preview")}>Preview cleanup</button>
+      <section><h3>Retention preview</h3><button ?disabled=${busy} @click=${() => this.cleanup("preview")}>${icon("eye-outline")}Preview cleanup</button>
         ${this._preview ? html`<p role="status">${this._preview.candidates.length} eligible event(s) · ${size(this._preview.candidates.reduce((sum, item) => sum + item.bytes, 0))}</p>
           ${this._preview.more ? html`<p>This batch shows the first 100 eligible events.</p>` : ""}
           <ul>${this._preview.candidates.map((item) => html`<li><a href=${`/ha-cem/event/${item.id}`}>${item.label}</a> · ${new Date(item.created_at).toLocaleString("en")} · ${item.files} frames</li>`)}</ul>
-          <button ?disabled=${busy || !this._preview.candidates.length} @click=${() => this.cleanup("execute")}>Clean up previewed events</button>` : ""}
-        ${status?.runs.some((row) => !row.finished_at) ? html`<button ?disabled=${busy} @click=${() => this.cleanup("retry")}>Retry pending cleanup</button>` : ""}
+          <button ?disabled=${busy || !this._preview.candidates.length} @click=${() => this.cleanup("execute")}>${icon("delete-sweep-outline")}Clean up previewed events</button>` : ""}
+        ${status?.runs.some((row) => !row.finished_at) ? html`<button ?disabled=${busy} @click=${() => this.cleanup("retry")}>${icon("restart")}Retry pending cleanup</button>` : ""}
         ${status?.runs.length ? html`<h4>Recent cleanup runs</h4>
           <ul>${status.runs.map((run) => html`<li>${new Date(run.created_at).toLocaleString("en")} · ${Object.entries(run.outcomes).map(([outcome, count]) => `${outcome.replaceAll("_", " ")}: ${count.events} events, ${count.files} frames, ${size(count.bytes)}`).join(" · ") || "No eligible events"}</li>`)}</ul>` : ""}
       </section>
       <section><h3>Read-only legacy preview</h3><p>Preview CAM16 filenames from the Home Assistant local media area. Files remain in place.</p>
         <form class="row" @submit=${this.legacy}><label class="field">Legacy root<select name="root"><option value="local">Local media</option><option value="camera_events">Local media / camera_events</option></select></label>
-          <button ?disabled=${busy} type="submit">Preview legacy files</button></form>
+          <button ?disabled=${busy} type="submit">${icon("folder-image")}Preview legacy files</button></form>
         ${this._image ? html`<img src=${this._image} alt="Read-only legacy frame" style="max-width:100%">` : ""}
         ${this._legacy ? html`${this._legacy.truncated ? html`<p>Preview limit reached.</p>` : ""}
           ${this._legacy.groups.length ? this._legacy.groups.map((group) => html`<article class="card"><h4>${group.name}</h4>
             <p>${group.local_timestamp.replace("T", " ")} · Unknown detection · ${group.frames.length}/3 frames${group.duplicates ? ` · ${group.duplicates} duplicates skipped` : ""}</p>
-            <div class="buttons">${group.frames.map((frame) => html`<button ?disabled=${busy} @click=${() => this.showLegacy(frame.id)}>Preview frame ${frame.sequence}</button>`)}</div></article>`) : html`<p>No matching legacy files.</p>`}` : ""}
+            <div class="buttons">${group.frames.map((frame) => html`<button ?disabled=${busy} @click=${() => this.showLegacy(frame.id)}>${icon("image-outline")}Preview frame ${frame.sequence}</button>`)}</div></article>`) : html`<p>No matching legacy files.</p>`}` : ""}
       </section>`;
   }
 }

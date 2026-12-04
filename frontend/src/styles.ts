@@ -8,6 +8,7 @@ export const commonStyles = css`
   button, input, select, textarea { font: inherit; color: inherit; }
   button, .action { cursor: pointer; min-height: 44px; padding: 10px 14px; border: 1px solid var(--divider-color, #bbb); border-radius: 6px; background: var(--card-background-color, white); }
   button:disabled { opacity: .6; cursor: not-allowed; }
+  button ha-icon, .action ha-icon, nav a ha-icon { --mdc-icon-size: 18px; vertical-align: middle; margin-inline-end: 6px; }
   button.primary, .action { color: var(--primary-color, #007fa8); }
   button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--primary-color, #007fa8); outline-offset: 3px; }
   label.field { display: flex; flex-direction: column; gap: 7px; margin-block: 14px; min-width: 0; }

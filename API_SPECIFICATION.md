@@ -9,7 +9,7 @@ exact bundled JavaScript asset at `/ha_cem_static/ha-cem-panel.js`.
 
 | Method and path under `/api/ha_cem` | Contract |
 | --- | --- |
-| GET `/status` | Version, M5 milestone, discovery generation and available capabilities. Rule mode determines whether capture and notifications are enabled for a profile. |
+| GET `/status` | Version, current milestone, discovery generation and available capabilities. Rule mode determines whether capture and notifications are enabled for a profile. |
 | GET `/discovery` | Page size 1–200 via `limit`. The first page carries registry and destination metadata. Pass `snapshot_id` and `next_offset` as `offset` for subsequent pages. Restart pagination after HTTP 409. |
 | GET `/drafts` | Disabled draft and template summaries with defaults for a new profile. |
 | POST `/drafts` | Accepts `profile`, `step`, `is_template`, and `revision`. Use revision 0 for creation. Include `id` and current revision for updates. Returns the saved draft and reference validation. |
@@ -24,6 +24,7 @@ exact bundled JavaScript asset at `/ha_cem_static/ha-cem-panel.js`.
 | GET `/event_choices` | Bounded site, detection and camera options with per-camera and overall counts. |
 | GET, POST `/events/{id}` | GET returns exact capture metadata, frames, attempt outcomes and annotations. POST accepts the current `revision` and optional review, favorite, protection, tags, notes and retention settings. Zero retention removes the override. |
 | GET `/events/{id}/frames/{frame_id}` | Authorized JPEG bound to the exact event. Add `thumb=1` for the bounded thumbnail and `format=json` for the native panel's authenticated payload. |
+| POST `/camera_preview` | Accepts a current camera reference as `camera` and explicit `confirmed_local_mains: true`. Returns one bounded native still as base64 `jpeg` with private no-store headers. The call observes the capture budget and applicable pause, and creates no event. |
 | GET, POST `/archive` | Status, indexed bytes, filesystem space, policy and recent cleanup runs. POST accepts `revision` and typed `values`. Enabling daily cleanup requires `confirmed: true`. |
 | POST `/archive/verify` | Requires `root: managed_default`; verifies temporary read/write and returns current space and limits. |
 | POST `/retention` | `operation: preview` returns the eligible batch and short-lived token; `execute` requires that token and `confirmed: true`. Confirmed `retry` processes the previously journaled work. |

@@ -93,6 +93,25 @@ describe("M1 native panel components with synthetic HA objects", () => {
     expect(panel.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain("unsupported API response");
     expect(incompatible).toHaveBeenCalledTimes(1);
   });
+  it("reports manual discovery progress, completion and failure", async () => {
+    const { panel, callApi } = await mount();
+    const refresh = Array.from(panel.shadowRoot!.querySelectorAll("button"))
+      .find((button) => button.textContent === "Refresh discovery")!;
+    let finish!: (value: typeof status) => void;
+    callApi.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    refresh.click();
+    await settle(panel);
+    expect(refresh.disabled).toBe(true);
+    expect(panel.shadowRoot!.querySelector('[role="status"]')?.textContent).toContain("Refreshing discovery");
+    finish(status);
+    await settle(panel);
+    expect(refresh.disabled).toBe(false);
+    expect(panel.shadowRoot!.querySelector('[role="status"]')?.textContent).toContain("Refreshed at");
+    callApi.mockRejectedValueOnce(new Error("synthetic transport failure"));
+    refresh.click();
+    await settle(panel);
+    expect(panel.shadowRoot!.querySelector('[role="status"]')?.textContent).toContain("Discovery refresh failed");
+  });
   it("renders all 12 Wizard steps and preserves staged email/pause fields on save", async () => {
     const { panel, callApi } = await mount(); const form = await wizard(panel);
     expect(form.shadowRoot!.querySelectorAll("nav button")).toHaveLength(12);

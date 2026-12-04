@@ -1,4 +1,5 @@
 import { html, LitElement, type PropertyValues } from "lit";
+import { icon } from "./icons";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
 import { commonStyles } from "./styles";
@@ -164,7 +165,7 @@ export class EventView extends LitElement {
         ${select("status", "Status", ["completed", "partial", "failed", "interrupted", "capturing", "test_notification"].map((name) => [name, name.replaceAll("_", " ")]))}
         ${select("reviewed", "Reviewed", yesNo)}${select("protected", "Protected", yesNo)}${select("favorite", "Favorite", yesNo)}
       </div>
-      <button type="submit" ?disabled=${this._loading}>Apply filters</button>
+      <button type="submit" ?disabled=${this._loading}>${icon("filter-outline")}Apply filters</button>
     </form>`;
   }
 
@@ -178,8 +179,8 @@ export class EventView extends LitElement {
         <label class="field">Tags (comma-separated, up to 12 of 32 characters)<input name="tags" maxlength="396" .value=${metadata.tags.join(", ")}></label>
         <label class="field">Notes<textarea name="notes" maxlength="2000" .value=${metadata.notes}></textarea></label>
         <label class="field">Retention override in days (0 inherits)<input name="retention_days" type="number" min="0" max="3650" required .value=${String(metadata.retention_days)}></label>
-        <button type="submit">Save event details</button>
-        <button type="button" @click=${() => { this.editRevision = undefined; this._saved = ""; this._annotationKey++; void this.load(); }}>Reload event details</button>
+        <button type="submit">${icon("content-save-outline")}Save event details</button>
+        <button type="button" @click=${() => { this.editRevision = undefined; this._saved = ""; this._annotationKey++; void this.load(); }}>${icon("refresh")}Reload event details</button>
       </fieldset>
       ${this._saved ? html`<p role="status">${this._saved}</p>` : ""}
     </form>`;
@@ -211,19 +212,19 @@ export class EventView extends LitElement {
           ${event.thumbnail_ids.map((id) => html`<ha-cem-frame-thumb .api=${this.api} .path=${`events/${event.id}/frames/${id}?thumb=1&format=json`}></ha-cem-frame-thumb>`)}
         </a>` : ""}
       </article>`) : html`<p>No events in this view.</p>` : this._error ? "" : html`<p role="status">Loading events…</p>`}
-      ${this._next ? html`<button ?disabled=${this._loading} @click=${() => void this.load(this._next!)}>Show more events</button>` : ""}`;
+      ${this._next ? html`<button ?disabled=${this._loading} @click=${() => void this.load(this._next!)}>${icon("chevron-down")}Show more events</button>` : ""}`;
     const event = this._event;
     if (!event) return html`<h2>Event details</h2>${error}${this._error ? "" : html`<p role="status">Loading event…</p>`}`;
     const selected = event.frames.find((frame) => frame.id === this._selected);
     return html`<h2>${event.label}</h2><p>${event.name} · ${new Date(event.created_at).toLocaleString("en")} · ${event.status.replaceAll("_", " ")}${event.test ? " · Test" : ""}</p>
       <a href=${event.rule_id ? `/ha-cem/events/${event.rule_id}` : "/ha-cem/events"}>Open event archive</a>
       ${error}${this._jpeg && selected ? html`<img style="display:block;max-width:100%;max-height:70vh;margin-block:16px" src=${this._jpeg} alt=${`Saved frame ${selected.sequence}`}> ` : event.status === "capturing" ? html`<p role="status">Capturing event frames…</p>` : !event.frames.length ? html`<p>No verified frames were saved.</p>` : ""}
-      <div class="buttons">${event.frames.map((frame) => html`<button aria-pressed=${String(frame.id === this._selected)} @click=${() => void this.choose(frame)}>
+      <div class="buttons">${event.frames.map((frame) => html`<button aria-pressed=${String(frame.id === this._selected)} @click=${() => void this.choose(frame)}>${icon("image-outline")}
         ${event.cameras.find((cam) => cam.id === frame.camera_id)?.name ?? "Camera"} · Frame ${frame.sequence}</button>`)}</div>
       ${event.cameras.map((camera) => html`<article class="card"><h3>${camera.name}</h3>
         <p>${event.frames.filter((frame) => frame.camera_id === camera.id).length} / ${camera.requested} planned frames saved.</p>
         ${camera.errors.length ? html`<p>${camera.errors.map((code) => code.replaceAll("_", " ")).join(", ")}</p>` : ""}
-        <button @click=${() => this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: camera.live_entity }, bubbles: true, composed: true }))}>Open Live View</button>
+        <button @click=${() => this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: camera.live_entity }, bubbles: true, composed: true }))}>${icon("video-outline")}Open Live View</button>
       </article>`)}
       ${keyed(`${event.id}:${event.metadata.revision}:${this._annotationKey}`, this.annotationForm(event.metadata))}
       <h3>Notification attempts</h3>${event.attempts.length ? html`<ul>${event.attempts.map((row) => html`<li>${row.channel} · ${row.outcome.replaceAll("_", " ")}</li>`)}</ul>` : html`<p>No delivery attempts recorded.</p>`}`;
