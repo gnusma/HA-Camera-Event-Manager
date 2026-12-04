@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, TypedDict
 
 if TYPE_CHECKING:
+    from .app_bridge import AppLink
     from .runtime import Runtime
 
 
@@ -13,6 +14,7 @@ class IntegrationState:
 
     active_entry_id: str | None = None
     runtime: Runtime | None = None
+    app: AppLink | None = None
 
 
 class FoundationStatus(TypedDict):

@@ -10,6 +10,8 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import label_registry as lr
 
+from .const import APP_GATEWAY
+
 SENSITIVE = re.compile(
     r"token|password|secret|credential|authorization|cookie|api.?key|url|uri|"
     r"entity_picture|image|webhook|email|address",
@@ -65,6 +67,12 @@ def _value(value: Any) -> str:
 
 
 def snapshot(hass: HomeAssistant) -> dict[str, Any]:
+    if gateway := hass.data.get(APP_GATEWAY):
+        return gateway.snapshot()
+    return native_snapshot(hass)
+
+
+def native_snapshot(hass: HomeAssistant) -> dict[str, Any]:
     """Join all registry entries and state-only entities without domain filters."""
     entities = er.async_get(hass)
     devices = dr.async_get(hass)

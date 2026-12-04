@@ -20,15 +20,15 @@ jobs:
         working-directory: frontend
       - run: npm run check
         working-directory: frontend
-      - run: python -m ruff check custom_components tests scripts
-      - run: python -m ruff format --check custom_components tests scripts
+      - run: python -m ruff check custom_components haos_app tests scripts
+      - run: python -m ruff format --check custom_components haos_app tests scripts
       - run: python -m pytest -q
       - run: git diff --exit-code -- custom_components/ha_cem/frontend custom_components/ha_cem/THIRD_PARTY_NOTICES.txt
       - run: npm audit --omit=dev --audit-level=high
         working-directory: frontend
-      - run: python scripts/build-release.py
+      - run: python scripts/build-release.py --haos-app
         if: github.ref_type != 'tag'
-      - run: python scripts/build-release.py --tag "$GITHUB_REF_NAME"
+      - run: python scripts/build-release.py --tag "$GITHUB_REF_NAME" --haos-app
         if: github.ref_type == 'tag'
       - uses: actions/upload-artifact@v4
         with:

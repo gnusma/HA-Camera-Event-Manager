@@ -10,13 +10,20 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
+from .const import APP_GATEWAY
 from .event_store import EventStore, jpeg_thumbnail
 from .health_db import take_request
 from .repository import RequestError
 
 
 def resolve_entity(hass: HomeAssistant, ref: dict, domain: str) -> str:
-    if ref["id"].startswith("registry:"):
+    gateway = hass.data.get(APP_GATEWAY)
+    if gateway is not None and ref["id"].startswith("registry:"):
+        row = gateway.entities.get(ref["id"])
+        if not row or row["disabled"] or row["domain"] != domain:
+            raise RequestError("entity_unavailable", 422)
+        entity_id = row["entity_id"]
+    elif ref["id"].startswith("registry:"):
         entry = er.async_get(hass).async_get(ref["id"].removeprefix("registry:"))
         if not entry or entry.disabled_by or entry.domain != domain:
             raise RequestError("entity_unavailable", 422)
@@ -79,6 +86,20 @@ class CaptureAdapters:
     async def preview(self, ref: dict) -> bytes:
         """Request one native still from an explicitly confirmed local mains camera."""
         entity_id = resolve_entity(self.hass, ref, "camera")
+        if gateway := self.hass.data.get(APP_GATEWAY):
+            key = ref["id"]
+            if self.preview_lock.locked():
+                raise RequestError("preview_busy", 409)
+            async with (
+                asyncio.timeout(8),
+                self.preview_lock,
+                self.camera_locks[hash(key) % len(self.camera_locks)],
+                self.workers,
+            ):
+                await self.store.run(
+                    take_request, key, int(time() // 60), self.limits.get(key, 0)
+                )
+                return await gateway.preview(ref)
         entry = er.async_get(self.hass).async_get(entity_id)
         if entity_id != ref["entity_id"] or (
             entry and ref["id"] != f"registry:{entry.id}"
@@ -124,6 +145,9 @@ class CaptureAdapters:
             raise RequestError("power_policy", 422)
         key = selection["capture"]["id"]
         async with self.camera_locks[hash(key) % len(self.camera_locks)], self.workers:
+            if gateway := self.hass.data.get(APP_GATEWAY):
+                await self.take_budget(key, selection)
+                return await gateway.capture(selection, config)
             if config["method"] == "native":
                 if (
                     battery

@@ -5,6 +5,8 @@ import json
 import re
 from pathlib import Path
 
+VERSION_PATTERN = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
+
 
 def release_version(root: Path) -> str:
     component = root / "custom_components/ha_cem"
@@ -20,9 +22,7 @@ def release_version(root: Path) -> str:
         and isinstance(node.value, ast.Constant)
     }
     version = manifest["version"]
-    if not isinstance(version, str) or not re.fullmatch(
-        r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", version
-    ):
+    if not isinstance(version, str) or not VERSION_PATTERN.fullmatch(version):
         raise ValueError(
             "The manifest must contain a numeric MAJOR.MINOR.PATCH version"
         )

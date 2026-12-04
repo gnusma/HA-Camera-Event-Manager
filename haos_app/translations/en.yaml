@@ -1,0 +1,7 @@
+configuration:
+  bridge_key:
+    name: Bridge key
+    description: Use the same private 64-character hexadecimal key in the integration options.
+  import_backup:
+    name: Import backup
+    description: Import a verified archive at first start. Turn off only for an empty test archive.

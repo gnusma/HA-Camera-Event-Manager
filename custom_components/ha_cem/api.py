@@ -14,7 +14,7 @@ from homeassistant.components.http import HomeAssistantView, require_admin
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 
-from .const import DOMAIN, MILESTONE, VERSION
+from .const import APP_GATEWAY, DOMAIN, MILESTONE, VERSION
 from .discovery import snapshot
 from .event_store import UUID
 from .models import IntegrationState
@@ -86,6 +86,27 @@ class BaseView(HomeAssistantView):
 
     def __init__(self, state: IntegrationState) -> None:
         self.state = state
+        for method in ("get", "post"):
+            if handler := getattr(self, method, None):
+                setattr(self, method, self._route(handler))
+
+    def _route(self, handler):
+        @wraps(handler)
+        async def route(request, **matches):
+            if not (app := self.state.app):
+                return await handler(request, **matches)
+            if not request["hass_user"].is_admin:
+                raise Unauthorized
+            try:
+                return await app.relay(request)
+            except RequestError as error:
+                return self.json({"code": error.code}, status_code=error.status)
+            except TimeoutError:
+                return self.json({"code": "request_timeout"}, status_code=408)
+            except (ValueError, TypeError):
+                return self.json({"code": "invalid_request"}, status_code=400)
+
+        return route
 
     def runtime(self) -> Runtime:
         if self.state.active_entry_id is None or self.state.runtime is None:
@@ -106,6 +127,11 @@ class FoundationStatusView(BaseView):
             {
                 "schema_version": 1,
                 "integration_version": VERSION,
+                **(
+                    {"deployment": "haos_app"}
+                    if runtime.hass.data.get(APP_GATEWAY)
+                    else {}
+                ),
                 "milestone": MILESTONE,
                 "monitoring_available": True,
                 "generation": runtime.generation,
@@ -788,32 +814,35 @@ class PauseView(BaseView):
         return self.json({"schema_version": 1, "id": key})
 
 
+API_VIEWS = (
+    FoundationStatusView,
+    DiscoveryView,
+    DraftsView,
+    DraftView,
+    ValidationView,
+    SettingsView,
+    SimulationView,
+    RulesView,
+    LibraryView,
+    EventListView,
+    EventChoicesView,
+    ExactEventView,
+    CameraPreviewView,
+    FrameView,
+    ArchiveView,
+    HealthView,
+    ArchiveVerifyView,
+    CleanupView,
+    LegacyView,
+    LegacyFrameView,
+    EventTestView,
+    PauseView,
+)
+
+
 @callback
 def async_register_api(hass: HomeAssistant, state: IntegrationState) -> None:
-    for view in (
-        FoundationStatusView,
-        DiscoveryView,
-        DraftsView,
-        DraftView,
-        ValidationView,
-        SettingsView,
-        SimulationView,
-        RulesView,
-        LibraryView,
-        EventListView,
-        EventChoicesView,
-        ExactEventView,
-        CameraPreviewView,
-        FrameView,
-        ArchiveView,
-        HealthView,
-        ArchiveVerifyView,
-        CleanupView,
-        LegacyView,
-        LegacyFrameView,
-        EventTestView,
-        PauseView,
-    ):
+    for view in API_VIEWS:
         hass.http.register_view(view(state))
     for service, operation in (
         ("pause_notifications", "pause"),
@@ -837,6 +866,31 @@ def _pause_action(hass: HomeAssistant, state: IntegrationState, operation: str):
         user = await hass.auth.async_get_user(actor_id) if actor_id else None
         if not user or not user.is_admin:
             raise Unauthorized
+        if app := state.app:
+            if operation == "list" and call.data:
+                raise HomeAssistantError("No inputs are required")
+            method = "GET"
+            options = {}
+            try:
+                if operation != "list":
+                    data = PAUSE_CHANGE({**call.data, "operation": operation})
+                    if data["channel"] == "capture":
+                        raise RequestError("capture_pause_requires_panel")
+                    method, options = "POST", {"json": data}
+                status, _, payload = await app.request(
+                    method, "/api/ha_cem/pauses", actor=actor_id, **options
+                )
+                if status != 200:
+                    raise RequestError("app_pause_failed")
+                return (
+                    {"pauses": json.loads(payload)["pauses"]}
+                    if operation == "list"
+                    else None
+                )
+            except (vol.Invalid, RequestError, TimeoutError, ValueError, KeyError):
+                raise HomeAssistantError(
+                    "The Camera Event Manager App could not apply the pause action"
+                ) from None
         runtime = state.runtime
         if not runtime or not runtime.active:
             raise HomeAssistantError("Camera Event Manager is not loaded")

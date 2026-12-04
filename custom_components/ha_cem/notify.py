@@ -13,6 +13,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 
+from .const import APP_GATEWAY
 from .event_store import EventStore
 from .pauses import Pauses, eligible_cameras, utc_now
 from .repository import RequestError
@@ -119,6 +120,53 @@ def android_payload(
     return data
 
 
+def native_target(
+    hass: HomeAssistant, channel: str, recipient: str
+) -> tuple[str, str, dict] | None:
+    if recipient.startswith("registry:"):
+        entry = er.async_get(hass).async_get(recipient.removeprefix("registry:"))
+        if not entry or entry.domain != "notify" or entry.disabled_by:
+            return None
+        state = hass.states.get(entry.entity_id)
+        if not state or state.state == "unavailable":
+            return None
+        if channel == "email":
+            config = hass.config_entries.async_get_entry(entry.config_entry_id or "")
+            if (
+                not config
+                or config.domain != "smtp"
+                or config.data.get("encryption") not in {"tls", "starttls"}
+                or config.data.get("verify_ssl", True) is not True
+                or not hass.services.has_service("smtp", "send_message")
+            ):
+                return None
+            return "smtp", "send_message", {"entity_id": entry.entity_id}
+        config = hass.config_entries.async_get_entry(entry.config_entry_id or "")
+        # SMTP must always take the explicit email path and TLS checks.
+        if entry.platform == "smtp" or (config and config.domain == "smtp"):
+            return None
+        if hass.services.has_service("notify", "send_message"):
+            return "notify", "send_message", {"entity_id": entry.entity_id}
+        return None
+    if channel != "push":
+        return None
+    service = recipient.removeprefix("action:").removeprefix("notify.")
+    if (
+        recipient.startswith(("action:notify.", "notify."))
+        and service.startswith("mobile_app_")
+        and hass.services.has_service("notify", service)
+    ):
+        return "notify", service, {}
+    return None
+
+
+def external_url(hass: HomeAssistant) -> str:
+    try:
+        return get_url(hass, allow_internal=False, require_ssl=True)
+    except NoURLAvailableError:
+        return ""
+
+
 class Notifier:
     """Deliver to explicit, currently registered targets only."""
 
@@ -131,53 +179,15 @@ class Notifier:
         return value[1] if value and value[0] > self.hass.loop.time() else None
 
     def target(self, channel: str, recipient: str) -> tuple[str, str, dict] | None:
-        if recipient.startswith("registry:"):
-            entry = er.async_get(self.hass).async_get(
-                recipient.removeprefix("registry:")
-            )
-            if not entry or entry.domain != "notify" or entry.disabled_by:
-                return None
-            state = self.hass.states.get(entry.entity_id)
-            if not state or state.state == "unavailable":
-                return None
-            if channel == "email":
-                config = self.hass.config_entries.async_get_entry(
-                    entry.config_entry_id or ""
-                )
-                if (
-                    not config
-                    or config.domain != "smtp"
-                    or config.data.get("encryption") not in {"tls", "starttls"}
-                    or config.data.get("verify_ssl", True) is not True
-                    or not self.hass.services.has_service("smtp", "send_message")
-                ):
-                    return None
-                return "smtp", "send_message", {"entity_id": entry.entity_id}
-            config = self.hass.config_entries.async_get_entry(
-                entry.config_entry_id or ""
-            )
-            # SMTP must always take the explicit email path and TLS checks.
-            if entry.platform == "smtp" or (config and config.domain == "smtp"):
-                return None
-            if self.hass.services.has_service("notify", "send_message"):
-                return "notify", "send_message", {"entity_id": entry.entity_id}
-            return None
-        if channel != "push":
-            return None
-        service = recipient.removeprefix("action:").removeprefix("notify.")
-        if (
-            recipient.startswith(("action:notify.", "notify."))
-            and service.startswith("mobile_app_")
-            and self.hass.services.has_service("notify", service)
-        ):
-            return "notify", service, {}
-        return None
+        if gateway := self.hass.data.get(APP_GATEWAY):
+            targets = gateway.targets.get(channel, {})
+            return targets.get(recipient) or targets.get(f"action:{recipient}")
+        return native_target(self.hass, channel, recipient)
 
     def _email_link(self, relative: str) -> str:
-        try:
-            return get_url(self.hass, allow_internal=False, require_ssl=True) + relative
-        except NoURLAvailableError:
-            return relative
+        if gateway := self.hass.data.get(APP_GATEWAY):
+            return gateway.external_url + relative
+        return external_url(self.hass) + relative
 
     async def _email(
         self,
@@ -370,9 +380,12 @@ class Notifier:
                 return
             try:
                 async with asyncio.timeout(25):
-                    await self.hass.services.async_call(
-                        domain, service, service_data, blocking=True
-                    )
+                    if gateway := self.hass.data.get(APP_GATEWAY):
+                        await gateway.notify(channel, recipient, service_data)
+                    else:
+                        await self.hass.services.async_call(
+                            domain, service, service_data, blocking=True
+                        )
             except TimeoutError:
                 await self.store.attempt_done(attempt, "submission_unknown")
             except Exception:

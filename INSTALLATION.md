@@ -1,5 +1,8 @@
 # Installation and migration plan
 
+For installation and automatic App-only updates on HAOS, see the
+[HAOS App migration and distribution guide](docs/HAOS_APP_MIGRATION.md).
+
 ## Install from Home Assistant Marketplace
 
 On Home Assistant 2026.11 or later, open **Settings → Marketplace → Add

@@ -1,4 +1,4 @@
-"""Back up a stopped Linux HA-CEM installation or restore it into a new directory."""
+"""Back up a stopped Camera Event Manager runtime or restore it into a new directory."""
 
 import argparse
 import json
@@ -97,28 +97,41 @@ def backup(source: Path, destination: Path) -> None:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise ValueError("Stop the Home Assistant Linux instance first") from None
-        paths = files(source)
-        destination.mkdir(mode=0o700)
-        target = destination / DATABASE
-        target.parent.mkdir(mode=0o700, parents=True)
-        with (
-            closing(database_at(source)) as old,
-            closing(sqlite3.connect(target)) as new,
-        ):
-            old.backup(new)
-            new.execute("PRAGMA journal_mode=DELETE")
-        target.chmod(0o600)
-        for path in paths:
-            if path != DATABASE:
-                copy(source, destination, path)
-        manifest = {
-            "format": 1,
-            "sha256": {path.as_posix(): checksum(destination / path) for path in paths},
-        }
-        with (destination / MANIFEST).open("x", encoding="utf-8") as stream:
-            json.dump(manifest, stream, indent=2)
-            stream.write("\n")
-        (destination / MANIFEST).chmod(0o600)
+        backup_files(source, destination)
+
+
+def backup_app(source: Path, destination: Path) -> None:
+    import fcntl
+
+    check_locations(source, destination)
+    with regular(source / "application.lock").open("rb") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise ValueError("Stop the Camera Event Manager App first") from None
+        backup_files(source / "installation", destination)
+
+
+def backup_files(source: Path, destination: Path) -> None:
+    paths = files(source)
+    destination.mkdir(mode=0o700)
+    target = destination / DATABASE
+    target.parent.mkdir(mode=0o700, parents=True)
+    with closing(database_at(source)) as old, closing(sqlite3.connect(target)) as new:
+        old.backup(new)
+        new.execute("PRAGMA journal_mode=DELETE")
+    target.chmod(0o600)
+    for path in paths:
+        if path != DATABASE:
+            copy(source, destination, path)
+    manifest = {
+        "format": 1,
+        "sha256": {path.as_posix(): checksum(destination / path) for path in paths},
+    }
+    with (destination / MANIFEST).open("x", encoding="utf-8") as stream:
+        json.dump(manifest, stream, indent=2)
+        stream.write("\n")
+    (destination / MANIFEST).chmod(0o600)
 
 
 def restore(source: Path, destination: Path) -> None:
@@ -143,7 +156,8 @@ def restore(source: Path, destination: Path) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=["backup", "restore"])
+    commands = {"backup": backup, "backup-app": backup_app, "restore": restore}
+    parser.add_argument("operation", choices=commands)
     parser.add_argument("source", type=Path)
     parser.add_argument("destination", type=Path)
     args = parser.parse_args()
@@ -151,8 +165,7 @@ if __name__ == "__main__":
         parser.exit(1, "Run this tool on the Linux HA host or in Linux WSL.\n")
     os.umask(0o077)
     try:
-        operation = backup if args.operation == "backup" else restore
-        operation(args.source, args.destination)
+        commands[args.operation](args.source, args.destination)
         print(f"HA-CEM {args.operation} verified: {args.destination}")
     except (OSError, sqlite3.Error, TypeError, ValueError) as error:
         parser.exit(1, f"HA-CEM {args.operation} failed: {error}\n")

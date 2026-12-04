@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.3 — HAOS App bridge and distribution
+
+- Added separate GitHub App Store distribution with independent App versions
+  and Supervisor-managed automatic App updates.
+
+- Added an optional HAOS App deployment. The existing native integration
+  keeps the sidebar and private event routes, while the App runs monitoring,
+  rules, notification policy and archive storage in its own container.
+- Added first-start import of a verified archive backup. Existing event and
+  frame IDs, draft revisions and active pause deadlines are preserved.
+- Compatible App updates use the Supervisor App lifecycle. Initial bridge
+  installation and later bridge code updates require a Core restart.
+
 ## 0.9.2 — Controls and camera identification
 
 - First numbered Marketplace release under the MIT License.

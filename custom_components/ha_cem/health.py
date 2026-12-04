@@ -9,6 +9,7 @@ from typing import Any
 from homeassistant.core import State, callback
 
 from .capture import request_limit
+from .const import APP_GATEWAY
 from .health_db import incident_history, reconcile
 from .repository import RequestError
 from .schedule import inside
@@ -316,20 +317,23 @@ class Health:
             async with self.outbound:
                 if self.closed or self.rules is not rules:
                     return False
-                selected = self.runtime.events.notifier.target(
-                    "email", key
-                ) or self.runtime.events.notifier.target("push", key)
+                channel = "email"
+                selected = self.runtime.events.notifier.target(channel, key)
+                if selected is None:
+                    channel = "push"
+                    selected = self.runtime.events.notifier.target(channel, key)
                 if selected is None:
                     return False
                 domain, service, data = selected
                 try:
                     async with asyncio.timeout(5):
-                        await self.hass.services.async_call(
-                            domain,
-                            service,
-                            data | {"title": title, "message": message},
-                            blocking=True,
-                        )
+                        payload = data | {"title": title, "message": message}
+                        if gateway := self.hass.data.get(APP_GATEWAY):
+                            await gateway.notify(channel, key, payload)
+                        else:
+                            await self.hass.services.async_call(
+                                domain, service, payload, blocking=True
+                            )
                 except Exception:
                     return False
                 return True

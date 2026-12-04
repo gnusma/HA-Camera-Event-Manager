@@ -89,7 +89,7 @@ def test_release_package_is_numbered_and_repeatable(tmp_path):
     first, second = tmp_path / "first", tmp_path / "second"
     for output in (first, second):
         subprocess.run(
-            [*command, "--out", str(output), "--tag", version],
+            [*command, "--out", str(output), "--tag", version, "--haos-app"],
             check=True,
             capture_output=True,
         )
@@ -114,6 +114,39 @@ def test_release_package_is_numbered_and_repeatable(tmp_path):
         license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
         assert (INTEGRATION / "LICENSE").read_text(encoding="utf-8") == license_text
         assert bundle.read("custom_components/ha_cem/LICENSE").decode() == license_text
+        app_name = f"ha-cem-haos-app-{version}.zip"
+        app_archive = first / app_name
+        assert app_archive.read_bytes() == (second / app_name).read_bytes()
+        with app_archive.open("rb") as stream:
+            app_digest = file_digest(stream, "sha256").hexdigest()
+        assert (
+            first / f"{app_name}.sha256"
+        ).read_text() == f"{app_digest}  {app_name}\n"
+        with ZipFile(app_archive) as app:
+            assert app.testzip() is None
+            assert all(member.startswith("ha_cem/") for member in app.namelist())
+            assert f"version: {version}\n" in app.read("ha_cem/config.yaml").decode()
+            assert "ports:" not in app.read("ha_cem/config.yaml").decode()
+            assert "ha_cem/worker/worker.py" in app.namelist()
+            assert "ha_cem/worker/archive_backup.py" in app.namelist()
+            for path in paths:
+                assert app.read(f"ha_cem/{path}") == bundle.read(path)
+    repository_name = f"ha-cem-app-repository-{version}.zip"
+    repository = first / repository_name
+    assert repository.read_bytes() == (second / repository_name).read_bytes()
+    with repository.open("rb") as stream:
+        repository_digest = file_digest(stream, "sha256").hexdigest()
+    assert (first / f"{repository_name}.sha256").read_text() == (
+        f"{repository_digest}  {repository_name}\n"
+    )
+    with ZipFile(repository) as store, ZipFile(first / app_name) as app:
+        assert store.testzip() is None
+        assert b"https://github.com/gnusma/HA-Camera-Event-Manager-Apps" in store.read(
+            "repository.yaml"
+        )
+        assert {"README.md", "LICENSE", "ha_cem/DOCS.md"} <= set(store.namelist())
+        for path in app.namelist():
+            assert store.read(path) == app.read(path)
     rejected = subprocess.run(
         [*command, "--out", str(tmp_path / "bad"), "--tag", "24db242"],
         check=False,
@@ -121,3 +154,35 @@ def test_release_package_is_numbered_and_repeatable(tmp_path):
     )
     assert rejected.returncode == 1
     assert not (tmp_path / "bad").exists()
+
+
+def test_app_only_update_keeps_the_bridge_archive(tmp_path):
+    bridge_version = release_version(ROOT)
+    major, minor, patch = (int(part) for part in bridge_version.split("."))
+    app_version = f"{major}.{minor}.{patch + 1}"
+    command = [sys.executable, str(ROOT / "scripts/build-release.py")]
+    original, update = tmp_path / "original", tmp_path / "update"
+    subprocess.run([*command, "--out", str(original)], check=True, capture_output=True)
+    subprocess.run(
+        [
+            *command,
+            "--out",
+            str(update),
+            "--tag",
+            bridge_version,
+            "--haos-app",
+            "--app-version",
+            app_version,
+        ],
+        check=True,
+        capture_output=True,
+    )
+    bridge_name = f"ha-cem-{bridge_version}.zip"
+    assert (original / bridge_name).read_bytes() == (update / bridge_name).read_bytes()
+    with ZipFile(update / f"ha-cem-app-repository-{app_version}.zip") as app:
+        assert f"version: {app_version}\n" in app.read("ha_cem/config.yaml").decode()
+        package = "ha_cem/custom_components/ha_cem"
+        constants = app.read(f"{package}/const.py").decode()
+        manifest = json.loads(app.read(f"{package}/manifest.json"))
+        assert f'VERSION = "{app_version}"\n' in constants
+        assert manifest["version"] == app_version

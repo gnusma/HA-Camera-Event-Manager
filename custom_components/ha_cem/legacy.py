@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from homeassistant.core import HomeAssistant
 
+from .const import APP_GATEWAY
 from .event_store import MAX_FRAME, jpeg_thumbnail
 from .repository import RequestError
 
@@ -94,6 +95,8 @@ class LegacyPreview:
         return ordered, files, truncated
 
     async def scan(self, root: str, actor: str) -> dict:
+        if gateway := self.hass.data.get(APP_GATEWAY):
+            return await gateway.scan(root, actor)
         path = self._location(root)
         try:
             groups, files, truncated = await self.hass.async_add_executor_job(
@@ -141,6 +144,8 @@ class LegacyPreview:
             os.close(folder)
 
     async def image(self, token: str, key: str, actor: str) -> bytes:
+        if gateway := self.hass.data.get(APP_GATEWAY):
+            return await gateway.image(token, key, actor)
         source = self.snapshots.get(token)
         if (
             not source

@@ -2,9 +2,12 @@
 
 DOMAIN = "ha_cem"
 TITLE = "Camera Event Manager"
-VERSION = "0.9.2"
+VERSION = "0.9.3"
 MILESTONE = "M6"
 MIN_HA_VERSION = "2026.10.4"
 PANEL_PATH = "ha-cem"
 PANEL_TAG = "ha-cem-panel"
 ASSET_URL = "/ha_cem_static/ha-cem-panel.js"
+APP_ASSET_URL = "/ha_cem_app_assets/ha-cem-panel.js"
+APP_GATEWAY = "ha_cem_worker_gateway"
+APP_REPOSITORY_URL = "https://github.com/gnusma/HA-Camera-Event-Manager-Apps"

@@ -11,5 +11,21 @@
       "already_configured": "Camera Event Manager is already configured.",
       "single_instance_allowed": "Only one Camera Event Manager instance is allowed."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Camera Event Manager runtime",
+        "description": "Select the App source used for installation and enter its pairing key. Leave the key blank to retain the saved value. Prepare a verified backup before switching runtimes.",
+        "data": {
+          "app_mode": "Run in the HAOS App",
+          "bridge_key": "App pairing key",
+          "app_source": "App source"
+        }
+      }
+    },
+    "error": {
+      "invalid_key": "Enter the same 64-character lowercase hexadecimal key as the local HAOS App."
+    }
   }
 }

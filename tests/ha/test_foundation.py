@@ -1,7 +1,9 @@
 """Core 2026.10.4 fixture tests; not proof of actual browser/phone behavior."""
 
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
+import pytest
+from aiohttp import web
 from homeassistant.components import frontend
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.data_entry_flow import FlowResultType
@@ -111,3 +113,47 @@ async def test_native_panel_is_filtered_server_side(
     reader = await hass_ws_client(access_token=hass_read_only_access_token)
     await reader.send_json({"id": 1, "type": "get_panels"})
     assert PANEL_PATH not in (await reader.receive_json())["result"]
+
+
+@pytest.mark.parametrize(
+    ("source", "origin"),
+    [
+        (None, "http://local-ha-cem:8099"),
+        ("github", "http://cf7ccc1f-ha-cem:8099"),
+    ],
+)
+async def test_app_mode_has_no_native_runtime_and_keeps_admin_boundary(
+    hass, hass_client, hass_read_only_access_token, source, origin
+):
+    options = {"app_mode": True, "bridge_key": "a" * 64}
+    if source:
+        options["app_source"] = source
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=DOMAIN,
+        options=options,
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    state = hass.data[DOMAIN]
+    assert state.runtime is None
+    assert state.app is not None
+    assert state.app.origin == origin
+    reader = await hass_client(hass_read_only_access_token)
+    admin = await hass_client()
+    with patch.object(state.app, "relay", new=AsyncMock()) as relay:
+        relay.return_value = web.json_response({"deployment": "haos_app"})
+        assert (await reader.get("/api/ha_cem/status")).status in {401, 403}
+        relay.assert_not_called()
+        assert await (await admin.get("/api/ha_cem/status")).json() == {
+            "deployment": "haos_app"
+        }
+        relay.assert_awaited_once()
+    for key, status in (("b" * 64, 403), ("a" * 64, 200)):
+        response = await admin.post(
+            "/api/ha_cem_bridge/ping", json={"key": key, "arguments": {}}
+        )
+        assert response.status == status
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert state.app is None
+    assert (await admin.get("/api/ha_cem/status")).status == 503

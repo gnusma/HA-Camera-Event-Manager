@@ -30,6 +30,11 @@ class AttachmentSource(MediaSource):
 
     async def async_resolve_media(self, item: MediaSourceItem) -> PlayMedia:
         state = self.hass.data.get(DOMAIN)
+        if state and state.active_entry_id and state.app:
+            path = state.app.attachments.pop(item.identifier, None)
+            if path is None or item.target_media_player is not None:
+                raise Unresolvable("Attachment unavailable")
+            return PlayMedia("", "image/jpeg", path=path)
         runtime = state.runtime if state and state.active_entry_id else None
         if not runtime or not runtime.active or item.target_media_player is not None:
             raise Unresolvable("Attachment unavailable")

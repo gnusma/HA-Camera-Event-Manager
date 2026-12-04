@@ -20,6 +20,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import label_registry as lr
 
 from .capture import frame_schedule
+from .const import APP_GATEWAY
 from .discovery import snapshot
 from .events import MAX_EVENT_CAMERAS, MAX_EVENT_FRAMES, EventEngine
 from .health import Health
@@ -114,6 +115,8 @@ class Runtime:
             else {}
         )
         self.observation.configure(rules, entities)
+        if gateway := self.hass.data.get(APP_GATEWAY):
+            gateway.subscribe_bus(set(self.observation.subscriptions))
         self.events.adapters.configure(rules)
         self.health.configure(rules, entities)
 
@@ -335,6 +338,11 @@ class Runtime:
     def normalize_profile(self, profile: dict[str, Any]) -> dict[str, Any]:
         """Registry identity is authoritative; update renamed display fallbacks."""
         profile = PROFILE(profile)
+        if gateway := self.hass.data.get(APP_GATEWAY):
+            for ref in references(profile):
+                if row := gateway.entities.get(ref["id"]):
+                    ref["entity_id"] = row["entity_id"]
+            return profile
         registry = er.async_get(self.hass)
         for ref in references(profile):
             if ref["id"].startswith("registry:"):

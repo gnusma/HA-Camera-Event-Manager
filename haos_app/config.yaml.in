@@ -1,0 +1,23 @@
+name: Camera Event Manager
+version: 0.9.3
+slug: ha_cem
+description: Local camera events with the Camera Event Manager Home Assistant integration
+url: https://github.com/gnusma/HA-Camera-Event-Manager
+arch:
+  - aarch64
+  - amd64
+init: false
+startup: application
+homeassistant: 2026.12.0
+boot: auto
+homeassistant_api: true
+backup: cold
+map:
+  - type: app_config
+    read_only: true
+options:
+  bridge_key: ""
+  import_backup: true
+schema:
+  bridge_key: password(64,64)
+  import_backup: bool

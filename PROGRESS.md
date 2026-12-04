@@ -1660,3 +1660,149 @@ fixture and synthetic cameras.
   site SMTP receipt with JPEG and the pause scenario with those physical
   endpoints are BLOCKED pending approved endpoints and configuration in
   the test instance. The synthetic and real-device gates remain separate.
+
+## HAOS App packaging assessment — 2026-12-04
+
+- The owner's Coral Event Detector screen shows a Supervisor-managed
+  Home Assistant App with Ingress and per-app lifecycle controls. A running
+  app can restart independently of Core. Ingress provides an authenticated
+  web interface with a sidebar entry. The current Camera Event Manager
+  package loads directly in Core and follows the Marketplace restart policy.
+  [Ingress guide](https://contributors.home-assistant.io/apps/guides/ingress/)
+  [App restart action](https://www.home-assistant.io/actions/hassio.app_restart/)
+  [Marketplace integration restart policy](https://contributors.home-assistant.io/marketplace/guides/integrations/#restarts)
+- A separate HAOS App prototype would need to exercise Core API adapters,
+  administrator authorization, stable Companion event routes, and access
+  to the exact JPEG after an app-only update. An archive migration must
+  preserve event and frame IDs, saved profiles, and active pauses. A hybrid
+  deployment can retain a small native integration for the existing HA
+  routes and lifecycle hooks, with Core restart still required when that
+  integration updates. The current WSL Core fixture cannot validate the
+  Supervisor lifecycle. Architecture changes require a scope decision and
+  acceptance on disposable HAOS. No runtime tests were run for this assessment.
+
+## M6 HAOS App migration candidate 0.9.3 — 2026-12-04
+
+- The owner approved the migration. App mode is optional and selected via the
+  existing integration's options form. It runs the existing rule, archive,
+  health and pause implementation in the App. The Core entry keeps the native
+  sidebar, exact event and image URLs, permission checks, existing camera
+  adapters, notification targets and `ha_cem.*` actions. Switching modes closes
+  the old runtime. Compatible App updates use the Supervisor lifecycle.
+- The App connects through the authorized Supervisor Core REST and WebSocket
+  proxies. The Core bridge accepts only its named operations with both a HA
+  administrator and a 64-digit private pairing key. The App does not map a host
+  port. SMTP resolves a one-use copy of the exact archived JPEG and removes its
+  temporary file. The App atomically imports a verified archive backup into
+  private persistent storage. The existing Core archive remains available for
+  rollback.
+- Added `custom_components/ha_cem/app_bridge.py`, `app_transport.py` and the
+  `haos_app/` worker, manifest template, translations and Dockerfile. Updated
+  integration setup, the API, capture, config flow, discovery, health, legacy
+  previews, media source, notifications, panel, runtime, metadata and English
+  translations. Updated frontend package versions and the paired ZIP builder.
+  Added App authorization and packaging coverage in `tests/ha/test_foundation.py`
+  and `tests/portable/test_distribution.py`. Installation and rollback are in
+  `docs/HAOS_APP_MIGRATION.md`, linked from `README.md` and `INSTALLATION.md`.
+- The first split-process tests exposed a missing `action:` normalization for
+  push, a shutdown cleanup issue and the difference between the direct Core
+  and Supervisor WebSocket paths. The actual HAOS test then showed that the
+  Supervisor proxy strips the custom pairing header. The worker now passes
+  the pairing key in its bounded JSON envelope. The Core-to-App HTTP connection
+  retains its private header.
+- The WSL Core/App tests imported a checksummed fixture backup, enabled App mode
+  through the real config-entry flow and served the same JPEG, drafts and pauses.
+  The targeted `test:ha -- m3-events.spec.ts` browser case passed with synthetic
+  native and script capture, private links, Android payloads and local TLS SMTP.
+  The two-minute pause proof stopped and restarted the App process with the
+  same Core PID, confirmed both channels were suppressed while capture continued,
+  and confirmed delivery resumed on a fresh event without replay.
+- The TLS mailbox inspection matched 21 byte-identical archived JPEG files
+  in 7 App-created messages, excluding the original imported events.
+  `node .tools/npm/bin/npm-cli.js run check --prefix frontend` passed lint,
+  type checks, 12 component tests and the frontend build. The Windows
+  portable `python -m pytest -q` check passed all 5 tests.
+- `python scripts/build-release.py --tag 0.9.3 --haos-app` created both
+  checksummed local candidates. The integration ZIP SHA-256 is
+  `e8e10dbd7a7d0cfa7a0b538d1b81e2a487377efc1da87d54c6be3687010272ab`.
+  The local App ZIP SHA-256 is
+  `0d4dc08d41ba399cde65241816bc3ca0fff96c4b4a69fb0e27b5b5b6c4d64ef4`.
+- Preserved the native capture timeout range of 1–120 seconds. The paired
+  worker and bridge use a separate bounded deadline for capture calls.
+- Booted a loopback-only HAOS 18.4 amd64 VM from the checksum-verified official
+  appliance. Its actual Supervisor and Core ran 2026.12.0. Installed and built
+  local App 0.9.3 from the ZIP. After rebuilding with the Supervisor-compatible
+  envelope, the actual App served the migrated JPEG byte for byte and stored
+  a new draft and timed pause. The separately versioned update test uses the
+  same App source with a local test-only 0.9.4 version.
+- `ha apps update local_ha_cem` completed successfully in the disposable VM.
+  The updated App returned 0.9.4. The Core container ID and start time stayed
+  identical. The imported JPEG SHA-256, new draft ID and complete active
+  pause record matched across the update. The 0.9.4 build was an isolated
+  lifecycle test. The delivered 0.9.3 bundles also include the capture timeout
+  compatibility correction recorded above.
+- `python -m pytest -q tests/ha --tb=short --show-capture=no` passed 64 HA
+  fixture tests on Core 2026.10.4. Ruff and `git diff --check` passed. The
+  actual Supervisor build and update covered amd64. Android handset behavior,
+  physical camera capture and receipt at a site SMTP mailbox remain NOT RUN.
+  Installation and restart actions were limited to disposable environments.
+  The final bridge revision passed all 8 foundation and authorization cases.
+  Requested a clean shutdown of the HAOS VM and stopped the WSL pipeline
+  fixtures after verification. Retained their private test data for the next
+  acceptance session.
+
+## M6 GitHub App distribution and automatic updates — 2026-12-04
+
+- Kept the Core bridge in the existing Marketplace repository. Prepared a separate
+  source-build Supervisor repository at the canonical URL
+  `https://github.com/gnusma/HA-Camera-Event-Manager-Apps`. Marketplace rejects
+  repositories identified as App stores. Supervisor derives the GitHub App identity
+  `cf7ccc1f_ha_cem` from the exact URL. Updating it preserves that App's data under
+  the same identity and replaces its container independently of Core. References:
+  [Marketplace repository behavior](https://contributors.home-assistant.io/marketplace/how-it-works/),
+  [App repository configuration](https://contributors.home-assistant.io/apps/guides/repository/),
+  [Supervisor update behavior](https://contributors.home-assistant.io/apps/how-apps-work/#updating),
+  [Core restart behavior](https://contributors.home-assistant.io/marketplace/guides/integrations/#restarts).
+- Added **App source** to the integration's options with fixed Supervisor origins.
+  Previously paired local entries continue to work, and the fresh configuration
+  form defaults to GitHub. Both paths use the existing private key and authenticated
+  administrator boundary. The published bridge is still the separate Core update
+  channel. App releases can increment their own version using `--app-version`.
+- Documented the first install, Auto update toggle and cutover from the old native
+  integration or the local App. Each App identity has its own private data mount.
+  The new `backup-app` command locks the stopped App and exports only validated
+  configuration, indexed archive media and SQLite metadata for verified import.
+  Keeping the old installation stopped retains a rollback point.
+- Modified `custom_components/ha_cem/__init__.py`, `app_bridge.py`,
+  `config_flow.py`, `const.py`, `strings.json`, `translations/en.json`,
+  `haos_app/repository.yaml.in`, `haos_app/STORE_README.md`,
+  `scripts/archive_backup.py`, `scripts/build-release.py`,
+  `scripts/release_metadata.py`, `.github/workflows/checks.yml`,
+  `tests/ha/test_foundation.py`, `tests/portable/test_distribution.py`,
+  `README.md`, `INSTALLATION.md`, `CHANGELOG.md`, `TEST_PLAN.md`,
+  `docs/HAOS_APP_MIGRATION.md` and this log.
+- `python -m pytest -q tests/ha` in the WSL Home Assistant fixture environment:
+  65 passed. `.venv/Scripts/python.exe -m pytest -q tests/portable`: 6 passed,
+  including deterministic archives and an App-only version bump with a byte-identical
+  bridge archive. `.venv/Scripts/python.exe -m ruff check custom_components haos_app
+  scripts tests` and `ruff format --check` with the same paths: passed, 55 files.
+  `python3 scripts/archive_backup.py backup-app <disposable App data> <new export>`
+  and `python3 scripts/archive_backup.py restore <export> <staging>`: passed in WSL.
+  The manifest contained 116 JPEGs, configuration and the database. Holding
+  `application.lock` caused the export to refuse the operation without creating
+  the destination.
+- `node .tools/npm/bin/npm-cli.js run check --prefix frontend`: passed lint,
+  TypeScript, 12 frontend tests, bundle and license notice generation. `git diff
+  --check` passed. The committed frontend bundle and license notices reproduced
+  byte for byte. `node .tools/npm/bin/npm-cli.js audit --omit=dev --audit-level=high
+  --prefix frontend` reported zero production dependency vulnerabilities.
+- `.venv/Scripts/python.exe scripts/build-release.py --tag 0.9.3 --haos-app`
+  produced these SHA-256 verified archives in `.ha-cem-dev/artifacts`.
+  - `ha-cem-0.9.3.zip`: `478ed71e329f3499f1c831a63815c3491209ff154f92730e81b2b02cf7682df9`
+  - `ha-cem-haos-app-0.9.3.zip`: `63ba8a30dafdc905f7437fb65139ecf05d6a170e51d25bb59bac7e98a9934d00`
+  - `ha-cem-app-repository-0.9.3.zip`: `decb0ef93276bbccd7c0ba6f1da31d0dc5db83fe4d9830ede93adc692abb3708`
+- GitHub release `0.9.3` and the separate public App repository are pending explicit
+  publication approval. Public Store installation and automatic Supervisor updates
+  are NOT RUN. The previous manual Supervisor upgrade was on a local App. The M6
+  real Android, physical camera and site SMTP gates remain open. No production
+  HA installation or configuration was changed.
