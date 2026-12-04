@@ -111,6 +111,9 @@ def test_release_package_is_numbered_and_repeatable(tmp_path):
         assert bundle.read("custom_components/ha_cem/brand/icon.png") == (
             BRAND_ICON.read_bytes()
         )
+        license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
+        assert (INTEGRATION / "LICENSE").read_text(encoding="utf-8") == license_text
+        assert bundle.read("custom_components/ha_cem/LICENSE").decode() == license_text
     rejected = subprocess.run(
         [*command, "--out", str(tmp_path / "bad"), "--tag", "24db242"],
         check=False,

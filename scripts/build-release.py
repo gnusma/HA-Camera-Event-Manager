@@ -16,6 +16,7 @@ REQUIRED = {
     Path("strings.json"),
     Path("services.yaml"),
     Path("translations/en.json"),
+    Path("LICENSE"),
     Path("THIRD_PARTY_NOTICES.txt"),
     Path("frontend/ha-cem-panel.js"),
     Path("brand/icon.png"),

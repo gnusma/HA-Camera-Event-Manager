@@ -1,6 +1,6 @@
 # Development progress
 
-Checkpoint 2026-12-04. **M6 candidate 0.9.2 adds native icons, discovery progress and on-demand camera thumbnails. Publication and site acceptance remain pending.** Earlier entries are preserved as history.
+Checkpoint 2026-12-04. **The owner approved MIT and GitHub Release 0.9.2. Site acceptance remains pending.** Earlier entries are preserved as history.
 
 | Milestone | Status | Evidence |
 |---|---|---|
@@ -1515,3 +1515,23 @@ not identify the failed API request or the live installation's state.
   remain NOT RUN. Vendor-specific JPEG behavior must be checked on the
   chosen test devices. Rollback uses matching code and a backup as described
   in [Installation](INSTALLATION.md). Publication still requires approval.
+
+## M6 first numbered release authorization — 2026-12-04
+
+The public GitHub API returned no tags or releases. Remote `main` was
+`d54dff5` and that commit already declared `0.9.2` in its manifest. This
+explains the installed and available commit hashes reported by Marketplace.
+The owner approved the MIT license and publication of GitHub Release
+`0.9.2`. Site acceptance remains separate.
+
+- Set the copyright notice to the repository owner's public handle, Gnusma.
+- Added `LICENSE` at the root and under `custom_components/ha_cem` for the
+  Marketplace installation. Included the component copy in the manual ZIP
+  through `scripts/build-release.py`. Added a package test requiring both
+  copies to match. Updated `README.md`, `CHANGELOG.md` and
+  `docs/M6_ACCEPTANCE.md`.
+- `.venv/Scripts/python.exe -m pytest -q` passed all five portable tests.
+  Ruff lint and format checks and `git diff --check` passed. The CLI
+  `python scripts/build-release.py --tag 0.9.2` produced ZIP SHA-256
+  `162bd0305c0c00d8934a2d040172d2dd016a173c72439d1832965226ec450c5e`.
+  The new ZIP contains the license and the existing verified runtime.

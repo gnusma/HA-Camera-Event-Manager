@@ -2,6 +2,8 @@
 
 ## 0.9.2 — Controls and camera identification
 
+- First numbered Marketplace release under the MIT License.
+
 - Added native Home Assistant Material Design icons to panel actions,
   navigation and Wizard controls.
 - Refresh discovery shows progress, completion time or failure.

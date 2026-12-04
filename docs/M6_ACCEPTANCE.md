@@ -87,8 +87,9 @@ site testing.
 
 ## Before the first numbered Marketplace release
 
-1. Review the [changelog](../CHANGELOG.md), approve the license and confirm
-   which verified commit to publish.
+1. Review the [changelog](../CHANGELOG.md) and confirm which verified commit
+   to publish. The repository and installation package include the approved
+   [MIT License](../LICENSE).
 2. After publication is authorized, publish a GitHub Release titled
    **Camera Event Manager 0.9.2**, with tag `0.9.2` on that commit. Attach
    the ZIP and SHA-256 file for manual installs.

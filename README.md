@@ -13,7 +13,7 @@ HA Camera Event Manager 0.9.2 is the M6 release candidate. It provides discovery
 - `ARCHITECTURE.md`, `DATABASE_DESIGN.md`, `API_SPECIFICATION.md`, `UI_WIZARD_DESIGN.md`, `NOTIFICATION_ENGINE.md`, `CAMERA_ADAPTERS.md`, `SECURITY_DESIGN.md`, `TEST_PLAN.md`, `INSTALLATION.md` — detailed design and acceptance
 - `PROGRESS.md`, `CHANGELOG.md` — development tracking
 
-The GUI config flow adds the admin-only panel automatically. Discovery includes every same-device entity domain, related-device suggestions, external entities and registered notification destinations. M3 adds a private event index, exact frame links, explicit native and script capture, CAM16 Classic payloads, HA SMTP attachments and persistent pauses. License remains unapproved (MIT proposed). The original `MANIFEST.json` and ZIP describe the documentation handoff.
+The GUI config flow adds the admin-only panel automatically. Discovery includes every same-device entity domain, related-device suggestions, external entities and registered notification destinations. M3 adds a private event index, exact frame links, explicit native and script capture, CAM16 Classic payloads, HA SMTP attachments and persistent pauses. The project is distributed under the [MIT License](LICENSE). The original `MANIFEST.json` and ZIP describe the documentation handoff.
 
 ## M0 build and evidence
 
@@ -23,4 +23,4 @@ With Node 24/npm and a development Python installed: `npm ci --prefix frontend -
 
 ## Current gate
 
-The [M6 release runbook](docs/M6_ACCEPTANCE.md) covers the numbered package, private archive backup, disposable verification and publication gate. Read [PROGRESS.md](PROGRESS.md) for verified results. Android Companion over LAN and Cloudflare, real-device checks and the license decision remain open.
+The [M6 release runbook](docs/M6_ACCEPTANCE.md) covers the numbered package, private archive backup and disposable verification. Read [PROGRESS.md](PROGRESS.md) for verified results. Android Companion over LAN and Cloudflare and real-device checks remain open.
