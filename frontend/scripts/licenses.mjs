@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 
 // Only the browser runtime is bundled; the server-only SSR shim is not included.
-const packages = ["lit", "lit-element", "lit-html", "@lit/reactive-element"];
+const packages = ["lit", "lit-element", "lit-html", "@lit/reactive-element", "@mdi/js"];
 const notices = ["Third-party notices for the bundled HA-CEM frontend.",
   "These licenses apply to the named dependencies, not to the HA-CEM project.\n"];
 for (const name of packages) {

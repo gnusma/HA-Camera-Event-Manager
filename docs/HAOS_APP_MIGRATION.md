@@ -1,5 +1,72 @@
 # Camera Event Manager as a HAOS App
 
+## Standalone App 0.9.4 or later
+
+The standalone App uses the Home Assistant login and the Supervisor's built-in
+Ingress panel. Its installation has no integration or pairing-key step. Use
+Home Assistant OS with Core 2026.12.0 and Supervisor 2026.12.0 or newer, on
+`amd64` or `aarch64`. The App is admin-only and has no mapped host port.
+
+### Install and open
+
+1. In a disposable HAOS instance, extract the candidate App ZIP into
+   `/local_apps` with its `ha_cem/` folder intact. Install **Camera Event
+   Manager** from **Settings → Apps → Install app → Local apps**. Once a
+   standalone version is published, the same App is available from the GitHub
+   repository instead. Use just one running App instance for each set of rules.
+2. Select **Start**, then **Open Web UI**. Turn on **Show in sidebar** and
+   **Auto update** as desired. A fresh archive starts automatically. Monitor
+   status under the App's **Log** tab while Supervisor builds the image.
+3. Use the existing Wizard to create a disabled draft, run explicit tests and
+   enable an eligible profile after review. Cameras, archived JPEGs and profile
+   settings load in the Ingress page using the existing Home Assistant session.
+
+### Upgrade an installation that uses the 0.9.3 bridge
+
+1. Back up the App and its archive. Stop the old runtime before cutover. If the
+   old App contains the archive, choose **Update** on the same App installation.
+   Supervisor retains that App's data mount and the upgrade opens the existing
+   SQLite and profile data. The first standalone version is marked as a
+   breaking update so that an automatic update cannot perform this cutover.
+2. For a different App identity, or an archive still stored by the native
+   integration, use the [verified backup and staged restore procedure](M6_ACCEPTANCE.md#backup-and-staged-restore).
+   For a stopped App archive, use `scripts/archive_backup.py backup-app`.
+   Put the verified backup directory at `import` below the new App's configuration
+   directory. Enable **Restore archive backup** before the new App's first start.
+3. Open the App and confirm the archive, drafts, rules and active pause
+   deadlines. When the old integration is no longer needed, disable its entry
+   from **Settings → Devices & services** to remove its old sidebar panel.
+   Restore the Supervisor backup to roll back to the paired App. Keep the
+   original archive until the new deployment passes the site checks.
+
+The App can send selected archived JPEGs using its optional **SMTP** settings.
+Configure the approved mail host, TLS or STARTTLS, sender and recipient in the
+App's **Configuration** tab. Select **Camera Event Manager SMTP** in each
+profile that should use it. Remap profiles whose previous email destination was
+a Core SMTP entity. Native snapshots use Core's camera proxy for mains-powered
+cameras. For an existing script adapter, use its configured filename field to
+write the temporary JPEG supplied by the App under `/share/ha_cem_capture`.
+Use a script approved for the device's power policy. Native battery/solar
+camera proxy capture is unavailable until Core exposes a reliable still-only
+capability.
+
+New Android Snapshot and Archive buttons open the authenticated Ingress page
+for the exact event or rule. Live View opens the selected Home Assistant camera.
+Background inline JPEGs require a separate authenticated delivery mechanism and
+are unavailable in standalone mode. Notifications sent by the previous
+deployment still point to its native `/ha-cem` routes. Android behavior on the
+site network and site SMTP delivery require separate acceptance.
+
+Build the local App and the source bundle for the GitHub App repository using
+`python scripts/build-release.py --tag 0.9.3 --haos-app --out .ha-cem-dev/artifacts/standalone-0.9.4`.
+The App version comes from its own manifest template. The build also produces
+a development integration ZIP. Distribute only the App repository bundle for
+this release. Published integration release `0.9.3` keeps its own tag and ZIP.
+
+## Legacy 0.9.3 paired App
+
+The remaining sections describe the paired `0.9.3` release and its rollback path.
+
 ## Architecture
 
 The optional HAOS App runs the same rule engine, capture orchestration,
@@ -121,8 +188,9 @@ running two copies of a profile against the same physical endpoints.
 
 ## Build and update the App
 
-Run `python scripts/build-release.py --tag 0.9.3 --haos-app` from the
-workspace after building the frontend. The default output is
+For the paired App, check out the `0.9.3` tag before running
+`python scripts/build-release.py --tag 0.9.3 --haos-app` after building the
+frontend. The default output is
 `.ha-cem-dev/artifacts`. The `ha-cem-app-repository-0.9.3.zip` bundle is the
 source tree for the separate GitHub repository. To prepare an App-only release,
 pass the next App version with `--app-version`. The integration ZIP keeps the

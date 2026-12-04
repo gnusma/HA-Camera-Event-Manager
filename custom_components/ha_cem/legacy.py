@@ -24,8 +24,9 @@ LIMIT = 2000
 
 
 class LegacyPreview:
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(self, hass: HomeAssistant, *, use_gateway: bool = True) -> None:
         self.hass = hass
+        self.use_gateway = use_gateway
         self.snapshots: dict[str, tuple[float, str, Path, dict]] = {}
 
     def _location(self, root_id: str) -> Path:
@@ -95,7 +96,7 @@ class LegacyPreview:
         return ordered, files, truncated
 
     async def scan(self, root: str, actor: str) -> dict:
-        if gateway := self.hass.data.get(APP_GATEWAY):
+        if self.use_gateway and (gateway := self.hass.data.get(APP_GATEWAY)):
             return await gateway.scan(root, actor)
         path = self._location(root)
         try:
@@ -144,7 +145,7 @@ class LegacyPreview:
             os.close(folder)
 
     async def image(self, token: str, key: str, actor: str) -> bytes:
-        if gateway := self.hass.data.get(APP_GATEWAY):
+        if self.use_gateway and (gateway := self.hass.data.get(APP_GATEWAY)):
             return await gateway.image(token, key, actor)
         source = self.snapshots.get(token)
         if (

@@ -2,6 +2,10 @@
 
 HA Camera Event Manager provides discovery, a Monitoring Profile Wizard, rule evaluation, event capture, a private archive, notification controls and passive health in the native Home Assistant sidebar. Administrators can review events, check retention and request budgets, and inspect camera, host and provider status by site. Version 0.9.3 adds the optional HAOS App bridge. See the [HAOS App installation and migration guide](docs/HAOS_APP_MIGRATION.md) for automatic App updates through the App Store. Start with `AGENTS.md`, `CODEX_START.md` and `PROGRESS.md`.
 
+Standalone HAOS App version `0.9.4` is a local release candidate. It uses
+Home Assistant Ingress for **Open Web UI** and **Show in sidebar**. See the
+[standalone install and migration steps](docs/HAOS_APP_MIGRATION.md#standalone-app-094-or-later).
+
 ## Source of truth
 `PROJECT_SPECIFICATION.md` is the latest Google Docs specification exported and normalized into Markdown. Real installation-specific entity IDs were replaced with synthetic examples for repository use. The original source stays in Google Drive. Module documents preserve relevant source sections plus clearly identified proposed engineering details; they are not claims of implemented functionality. User-approved feature requirements prevail. Full specification and roadmap are authoritative; for M3 exact event links require a minimal persistent event/frame index before M4 completes the gallery, a sequencing clarification. Verify the exact HA version, official APIs and actual device capabilities in M0. Do not assume compatibility based on the spec's vendor model examples or dated references.
 

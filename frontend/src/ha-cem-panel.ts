@@ -1,6 +1,7 @@
 import { css, html, LitElement, type PropertyValues } from "lit";
 import { commonStyles } from "./styles";
 import { icon } from "./icons";
+import { mountIngress, panelHref, sendToHomeAssistant } from "./ingress";
 import { isFoundationStatus, type HomeAssistant, type PanelRoute } from "./types";
 import { defaultPowerStatus, ref, relationships, type Catalog, type Draft, type DraftListing, type DraftResponse, type DraftSummary, type EntityRef, type EntityRow, type LibraryItem, type LibraryValue, type Profile, type ReplayInput, type ReplayResult, type RuleListing, type RuleMode, type RuleSummary, type Settings, type Validation } from "./domain";
 import "./wizard";
@@ -40,7 +41,7 @@ export class HaCemPanel extends LitElement {
     header { display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: var(--app-header-background-color, var(--primary-color, #03a9f4)); color: var(--app-header-text-color, white); min-height: 64px; }
     header button { flex: 0 0 44px; padding: 0; border: 0; background: transparent; font-size: 24px; }
     header button:focus-visible { outline-color: currentColor; }
-    header button ha-icon { --mdc-icon-size: 24px; margin: 0; }
+    header button :is(ha-icon,.app-icon) { --mdc-icon-size: 24px; margin: 0; }
     h1 { font-size: 20px; font-weight: 500; margin: 0; }
     main { max-width: 1100px; padding: 20px; margin: auto; }
     nav { display: flex; gap: 6px; flex-wrap: wrap; margin-block: 16px; }
@@ -96,6 +97,7 @@ export class HaCemPanel extends LitElement {
   private _manualRefresh = false;
   private _refreshFailed = false;
   private _lastRefresh = "";
+  private ingressCleanup?: () => void;
   private onBeforeUnload = (event: BeforeUnloadEvent) => {
     if (this._dirty || this._settingsDirty) { event.preventDefault(); event.returnValue = ""; }
   };
@@ -103,11 +105,13 @@ export class HaCemPanel extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener("beforeunload", this.onBeforeUnload);
+    if (this.dataset.ingress) this.ingressCleanup = mountIngress(this, this.dataset.ingress);
     void this.syncSession();
   }
   disconnectedCallback(): void {
     super.disconnectedCallback();
     window.removeEventListener("beforeunload", this.onBeforeUnload);
+    this.ingressCleanup?.(); this.ingressCleanup = undefined;
     this._unsubscribe?.(); this._unsubscribe = undefined;
     if (this._refreshTimer) clearTimeout(this._refreshTimer);
     this._requestId++; this._formEpoch++; this._sessionKey = "";
@@ -161,6 +165,9 @@ export class HaCemPanel extends LitElement {
     if (!value || typeof value !== "object" || (value as Record<string, unknown>).schema_version !== 1) throw new Error("Unsupported API schema");
     return value as T;
   }
+  showIngressError() {
+    this._error = "The App could not load its Home Assistant session. Open Camera Event Manager again from Settings → Apps.";
+  }
   async refresh(manual = false): Promise<void> {
     if (!this.hass?.user.is_admin) return;
     if (manual) this._manualRefresh = true;
@@ -168,7 +175,9 @@ export class HaCemPanel extends LitElement {
     this._refreshing = true;
     this._refreshFailed = false;
     const requestId = ++this._requestId;
-    let failure = "Camera Event Manager did not respond. Check its setup in Settings → Devices & services, then refresh discovery.";
+    let failure = this.dataset.ingress
+      ? "Camera Event Manager is waiting for Home Assistant. Check the App log or refresh discovery."
+      : "Camera Event Manager did not respond. Check its setup in Settings → Devices & services, then refresh discovery.";
     try {
       const status = await this.hass.callApi("GET", "ha_cem/status");
       failure = "The integration returned an unsupported API response. If you just updated it, restart Home Assistant and reopen this panel.";
@@ -206,13 +215,13 @@ export class HaCemPanel extends LitElement {
     if ((this._dirty || this._settingsDirty) && !window.confirm("Discard unsaved changes?")) return;
     this._dirty = false; this._settingsDirty = false;
     const target = event.currentTarget as HTMLAnchorElement;
-    this.go(target.pathname.slice("/ha-cem".length));
+    this.go(target.pathname.slice((this.dataset.ingress || "/ha-cem").length) + target.search);
   }
   private go(path: string, replace = false) {
     if (path === this.route.path.replace(/\/$/, "")) return;
     this._internalRoute = true;
     const state = replace ? history.state : { from: location.pathname + location.search + location.hash };
-    history[replace ? "replaceState" : "pushState"](state, "", `/ha-cem${path}`);
+    history[replace ? "replaceState" : "pushState"](state, "", panelHref(path));
     window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace } }));
   }
   private goBack() {
@@ -225,7 +234,7 @@ export class HaCemPanel extends LitElement {
       history.back();
       return;
     }
-    history.replaceState(null, "", "/");
+    history.replaceState(null, "", this.dataset.ingress ? panelHref("") : "/");
     window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: true } }));
   }
   private async openRoute() {
@@ -392,13 +401,13 @@ export class HaCemPanel extends LitElement {
         return html`<article class="card"><h3>${row.name}</h3>
           <p>Rule revision ${row.revision} · ${row.status.replaceAll("_", " ")} · from draft revision ${row.draft_revision}</p>
           ${draft && draft.revision !== row.draft_revision ? html`<p>Draft revision ${draft.revision} is staged.</p>` : ""}
-          <div class="buttons"><a class="action" href=${`/ha-cem/wizard/${row.id}`} @click=${this.navigate}>${icon("pencil")}Edit staged draft</a>
+          <div class="buttons"><a class="action" href=${panelHref(`/wizard/${row.id}`)} @click=${this.navigate}>${icon("pencil")}Edit staged draft</a>
           ${row.mode !== "evaluate" ? html`<button ?disabled=${this._busy} @click=${() => void this.changeRule("mode", "evaluate", row)}>${icon("play")}Enable evaluation</button>` : ""}
           ${row.mode !== "operate" ? html`<button ?disabled=${this._busy} @click=${() => void this.changeRule("mode", "operate", row)}>${icon("camera-plus")}Enable capture and delivery</button>` : ""}
           ${row.mode !== "disabled" ? html`<button ?disabled=${this._busy} @click=${() => void this.changeRule("mode", "disabled", row)}>${icon("stop")}Disable evaluation</button>` : ""}
           ${row.mode !== "maintenance" ? html`<button ?disabled=${this._busy} @click=${() => void this.changeRule("mode", "maintenance", row)}>${icon("wrench")}Enter maintenance</button>` : ""}
           <button @click=${() => this.openPauses("profile", row.id)}>${icon("pause")}Pause notifications</button>
-          <a class="action" href=${`/ha-cem/events/${row.id}`}>${icon("archive-outline")}Open archive</a>
+          <a class="action" href=${panelHref(`/events/${row.id}`)}>${icon("archive-outline")}Open archive</a>
           <button ?disabled=${!row.can_restore || this._busy} @click=${() => void this.changeRule("restore", "disabled", row)}>${icon("restore")}Restore previous revision</button>
           <button ?disabled=${this._busy} @click=${() => void this.changeRule("delete", "disabled", row)}>${icon("delete-outline")}Delete rule</button></div>
         </article>`;
@@ -424,9 +433,9 @@ export class HaCemPanel extends LitElement {
     }
     return html`<h2>Locations</h2>${sites.size ? [...sites].sort(([a], [b]) => a.localeCompare(b)).map(([site, drafts]) => html`
       <section><h3>${site}</h3><div class="buttons">
-        <a href=${`/ha-cem/health?site=${encodeURIComponent(site)}`}>Open site health</a>
-        <a href=${`/ha-cem/events?site=${encodeURIComponent(site)}`}>Open site archive</a>
-      </div><ul>${drafts.map((row) => html`<li><a href=${`/ha-cem/wizard/${row.id}`} @click=${this.navigate}>${row.name || "Untitled profile"}</a></li>`)}</ul></section>`)
+        <a href=${panelHref(`/health?site=${encodeURIComponent(site)}`)}>Open site health</a>
+        <a href=${panelHref(`/events?site=${encodeURIComponent(site)}`)}>Open site archive</a>
+      </div><ul>${drafts.map((row) => html`<li><a href=${panelHref(`/wizard/${row.id}`)} @click=${this.navigate}>${row.name || "Untitled profile"}</a></li>`)}</ul></section>`)
       : html`<p>Assign a site to a monitoring profile in Wizard step 1.</p>`}`;
   }
   private async clone(row: DraftSummary, template = false) {
@@ -445,7 +454,7 @@ export class HaCemPanel extends LitElement {
     const rows = this._drafts.filter((row) => (kind !== "templates" || row.is_template) && (group === undefined || row.group === group));
     return html`${rows.length ? rows.map((row) => html`<article class="card"><h3>${row.name || "Untitled draft"}</h3>
       <p>${row.is_template ? "Template" : "Disabled draft"} • ${row.camera_count} camera(s) • step ${row.step}/12 • revision ${row.revision}${row.group ? ` • group ${row.group}` : ""}</p>
-      <div class="buttons"><a class="action" href=${`/ha-cem/wizard/${row.id}`} @click=${this.navigate}>${icon("folder-open-outline")}Open ${row.is_template ? "template" : "draft"}</a>
+      <div class="buttons"><a class="action" href=${panelHref(`/wizard/${row.id}`)} @click=${this.navigate}>${icon("folder-open-outline")}Open ${row.is_template ? "template" : "draft"}</a>
       <button @click=${() => void this.clone(row)}>${icon("content-copy")}Clone / use template</button><button @click=${() => void this.clone(row, true)}>${icon("content-duplicate")}Copy as template</button><button ?disabled=${this._rules.rules.some((rule) => rule.id === row.id)} @click=${() => void this.removeDraft(row)}>${icon("delete-outline")}Delete disabled draft</button></div></article>`) : html`<p>No saved ${kind === "templates" ? "templates" : "drafts"} yet.</p>`}`;
   }
   private entityCard(row: EntityRow, preview = false) {
@@ -488,7 +497,7 @@ export class HaCemPanel extends LitElement {
     return html`<h2>Settings</h2><p>Defaults apply only to new drafts. Existing drafts retain their explicit saved values. These settings do not enable monitoring.</p><section><div class="grid">
       ${([ ["pause_hours", "Default pause hours", 1, 24], ["retention_days", "New draft retention days", 1, 3650], ["offline_seconds", "Default offline threshold seconds", 30, 86400] ] as const).map(([key, label, min, max]) => html`<label class="field">${label}<input type="number" min=${min} max=${max} .value=${String(this._settingsEdit![key])} @change=${(event: Event) => { const input = event.target as HTMLInputElement; if (input.reportValidity()) set(key, Number(input.value)); }}></label>`)}
       ${([ ["power", ["unknown", "mains", "battery", "solar"]], ["connection", ["unknown", "local_direct", "local_hub", "cloud", "hybrid"]], ["mode", ["quick", "advanced"]] ] as const).map(([key, options]) => html`<label class="field">Default ${key}<select .value=${this._settingsEdit![key]} @change=${(event: Event) => set(key, (event.target as HTMLSelectElement).value)}>${options.map((value) => html`<option value=${value} .selected=${this._settingsEdit![key] === value}>${value.replaceAll("_", " ")}</option>`)}</select></label>`)}
-      </div><button class="primary" @click=${() => void this.saveSettings()}>${icon("content-save-outline")}Save global defaults</button><p><a href="/ha-cem/storage" @click=${this.navigate}>Manage archive retention and quota</a></p></section>`;
+      </div><button class="primary" @click=${() => void this.saveSettings()}>${icon("content-save-outline")}Save global defaults</button><p><a href=${panelHref("/storage")} @click=${this.navigate}>Manage archive retention and quota</a></p></section>`;
   }
   private async saveSettings() {
     if (!this._settings || !this._settingsEdit) return;
@@ -537,24 +546,24 @@ export class HaCemPanel extends LitElement {
         @save-draft=${(event: CustomEvent<{ asTemplate: boolean }>) => void this.save(event.detail.asTemplate)}
         @validate-draft=${() => void this.validate()}
         @cancel-wizard=${() => { if (!this._dirty || window.confirm("Discard unsaved changes?")) { this._dirty = false; this._profile = undefined; this.go("/drafts"); } }}></ha-cem-wizard>` : html`<p role="status">Loading draft…</p>`;
-      case "": return html`<h2>Overview</h2><div class="grid">${[[this._catalog.entities.filter((row) => row.domain === "camera").length, "Cameras", "/cameras"], [this._catalog.entities.length, "Entities", "/sensors"], [this._catalog.recipients.length, "Destinations", "/recipients"], [this._drafts.length, "Disabled drafts / templates", "/drafts"]].map(([count, label, path]) => html`<article class="card"><div class="stat">${count}</div><a href=${`/ha-cem${path}`} @click=${this.navigate}>${label}</a></article>`)}</div>
+      case "": return html`<h2>Overview</h2><div class="grid">${[[this._catalog.entities.filter((row) => row.domain === "camera").length, "Cameras", "/cameras"], [this._catalog.entities.length, "Entities", "/sensors"], [this._catalog.recipients.length, "Destinations", "/recipients"], [this._drafts.length, "Disabled drafts / templates", "/drafts"]].map(([count, label, path]) => html`<article class="card"><div class="stat">${count}</div><a href=${panelHref(`${path}`)} @click=${this.navigate}>${label}</a></article>`)}</div>
         <section><h3>Discovery and evaluation rules</h3><p>Use the Wizard to create a draft, check its signals and commit a revision for passive evaluation.</p><button class="primary" @click=${() => this.newDraft()}>${icon("playlist-plus")}Create Monitoring Profile</button></section>${this.listDrafts()}`;
-      default: return html`<h2>Page not available</h2><a href="/ha-cem" @click=${this.navigate}>Back to Overview</a>`;
+      default: return html`<h2>Page not available</h2><a href=${panelHref("")} @click=${this.navigate}>Back to Overview</a>`;
     }
   }
   protected render() {
-    if (!this.hass) return html`<main role="status">Waiting for Home Assistant…</main>`;
+    if (!this.hass) return html`<main role=${this._error ? "alert" : "status"}>${this._error || "Waiting for Home Assistant…"}</main>`;
     if (!this.hass.user.is_admin) return html`<main role="alert">Administrator access required.</main>`;
     const current = this.route.path.split("/").filter(Boolean)[0] ?? "";
     return html`<header>
       <button type="button" aria-label="Back to previous page" title="Back" @click=${this.goBack}>${icon("arrow-left")}</button>
-      ${this.narrow ? html`<button type="button" aria-label="Open sidebar" @click=${() => this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true }))}>${icon("menu")}</button>` : ""}
+      ${this.narrow ? html`<button type="button" aria-label="Open sidebar" @click=${() => this.dataset.ingress ? sendToHomeAssistant("home-assistant/toggle-menu") : this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true }))}>${icon("menu")}</button>` : ""}
       <h1>Camera Event Manager</h1>
     </header>
       <main><p class="muted">Administrator access · Passive rule evaluation · Capture and delivery require explicit enablement</p>
         <div class="row"><button ?disabled=${this._manualRefresh} @click=${() => void this.refresh(true)}>${icon("refresh")}Refresh discovery</button><button class="primary" @click=${() => this.newDraft()}>${icon("playlist-plus")}Create Monitoring Profile</button><span role="status">${this._manualRefresh ? "Refreshing discovery…" : this._refreshFailed ? "Discovery refresh failed" : this._catalog ? "Discovery ready" : "Loading discovery…"}${this._lastRefresh && !this._manualRefresh && !this._refreshFailed ? ` • Refreshed at ${this._lastRefresh}` : ""}${this._dirty ? " • Unsaved draft changes" : ""}</span></div>
         ${this._error ? html`<p class="notice error" role="alert">${this._error}</p>` : ""}${this._message ? html`<p class="notice" role="status">${this._message}</p>` : ""}
-        <nav aria-label="Camera Event Manager views">${NAVIGATION.map(([path, label, symbol]) => html`<a href=${`/ha-cem${path ? `/${path}` : ""}`} aria-current=${current === path ? "page" : "false"} @click=${this.navigate}>${icon(symbol)}${label}</a>`)}</nav>
+        <nav aria-label="Camera Event Manager views">${NAVIGATION.map(([path, label, symbol]) => html`<a href=${panelHref(`${path ? `/${path}` : ""}`)} aria-current=${current === path ? "page" : "false"} @click=${this.navigate}>${icon(symbol)}${label}</a>`)}</nav>
         ${this.body()}
       </main>`;
   }

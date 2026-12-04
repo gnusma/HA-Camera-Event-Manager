@@ -1,3 +1,4 @@
+import { ingressPrefix, panelHref } from "./ingress";
 import { css, html, LitElement, type PropertyValues, type TemplateResult } from "lit";
 import { icon } from "./icons";
 import { commonStyles } from "./styles";
@@ -245,7 +246,7 @@ export class ProfileWizard extends LitElement {
     const primary = this.profile.cameras.find((camera) => camera.ref.id === this.profile.primary_camera_id);
     const permitted = primary?.power === "mains" || (["battery", "solar"].includes(primary?.power ?? "") && primary?.wake_allowed);
     return html`<div class="buttons"><button ?disabled=${!permitted || this.profile.capture.method === "unsupported" || this.busy} @click=${() => this.event("test-event", { kind: "snapshot" })}>${icon("camera-outline")}Test snapshot</button>
-      ${this.testEvent ? html`<a class="action" href=${`/ha-cem/event/${this.testEvent}`} target="_blank" rel="noopener">${icon("image-outline")}Open test event</a>` : ""}</div>`;
+      ${this.testEvent ? html`<a class="action" href=${panelHref(`/event/${this.testEvent}`)} target="_blank" rel="noopener">${icon("image-outline")}Open test event</a>` : ""}</div>`;
   }
 
   private notificationTest(kind: "push" | "email") {
@@ -271,7 +272,7 @@ export class ProfileWizard extends LitElement {
       <p>Set retention to 0 to inherit the archive policy. Estimated use over ${days} days is ${Math.round(estimate).toLocaleString("en")} MB.</p>
       <button ?disabled=${!this.api || this._storageBusy} @click=${() => void this.verifyStorage()}>${icon("harddisk")}Test managed storage</button>
       ${this._storageResult ? html`<p role="status">${this._storageResult}</p>` : ""}
-      <p><a href="/ha-cem/storage" target="_blank" rel="noopener">Open storage and cleanup preview in a new tab</a></p>`;
+      <p><a href=${panelHref("/storage")} target="_blank" rel="noopener">Open storage and cleanup preview in a new tab</a></p>`;
   }
 
   private async verifyStorage() {
@@ -294,7 +295,8 @@ export class ProfileWizard extends LitElement {
 
   private notifications() {
     const notification = this.profile.notifications;
-    return html`<p class="notice">Use a verified SMTP entity for attachments. Confirm the Mobile App platform for rich Android push. A submitted action does not confirm delivery.</p>
+    const standalone = Boolean(ingressPrefix());
+    return html`<p class="notice">${standalone ? "Configure the App's TLS SMTP destination to email JPEG attachments." : "Use a verified SMTP entity for attachments."} Confirm the Mobile App platform for rich Android push. A submitted action does not confirm delivery.</p>
       ${this.resourcePicker("recipient")}
       ${this.select("Notification plan", "notifications.mode", ["push", "email", "both", "archive"], ["Push only", "Email only", "Push + Email", "Archive only"])}
       ${this.recipientChoices("Push / generic notification destinations", "notifications.recipients")}
@@ -317,15 +319,15 @@ export class ProfileWizard extends LitElement {
         )}>Allow ${this.catalog.recipients.find((row) => row.id === id)?.name ?? "selected destination"} during security quiet hours</label>`)}
       <div class="grid">${this.select("Email images", "notifications.email_attachments", ["all", "last", "inline", "links"])}${this.input("Email attachment limit (MB)", "notifications.email_limit_mb", "number", 1, 25)}
         ${this.input("Default pause duration (hours)", "notifications.pause_hours", "number", 1, 24)}${this.select("Pause channels", "notifications.pause_channel", ["both", "push", "email"])}${this.select("Pause scope", "notifications.pause_scope", ["profile", "camera", "sensor", "group", "site", "global"])}</div>
-      <a href="/ha-cem/pauses">Open Pause Timers configuration</a>
+      <a href=${panelHref("/pauses")}>Open Pause Timers configuration</a>
       <h3>CAM16 Classic — illustrative preview</h3>${this.input("Title template (approved variables only at future runtime)", "notifications.title")}
       ${this.input("Message template", "notifications.message")}${this.select("Group delivery", "notifications.delivery", ["group", "per_camera"])}${this.check("Send a progressive push update when the first frame is saved", "notifications.progressive")}
       ${this.select("Notification tag policy", "notifications.tag_mode", ["event", "camera"], ["Keep each event separate", "Replace the latest notification for this scope"])}
-      <div class="preview"><strong>${notification.title}</strong><p>${notification.message}</p><p>Inline preview uses the saved event frame.</p><div class="row">${NOTIFICATION_ACTIONS.map(([name, symbol]) => html`<button disabled>${icon(symbol)}${name}</button>`)}</div><p>Default: Security channel · high priority · TTL 0 · final last-valid frame</p></div>
+      <div class="preview"><strong>${notification.title}</strong><p>${notification.message}</p><p>${standalone ? "Snapshot opens the saved frame after Home Assistant sign-in." : "Inline preview uses the saved event frame."}</p><div class="row">${NOTIFICATION_ACTIONS.map(([name, symbol]) => html`<button disabled>${icon(symbol)}${name}</button>`)}</div><p>Default: Security channel · high priority · TTL 0 · final last-valid frame</p></div>
       <div class="buttons"><button @click=${() => this.changeProfile((profile) => { profile.notifications.title = "{camera_name} - {event_name}"; profile.notifications.message = "{event_name} | {actual_saved_count} snapshots saved | {local_time}"; profile.notifications.template = "cam16_classic"; profile.notifications.progressive = false; })}>${icon("restore")}Reset to CAM16 Defaults</button>
       </div>
       ${this.notificationTest("push")}${this.notificationTest("email")}
-      ${this.testEvent ? html`<p>Notification tests can attach frames from the <a href=${`/ha-cem/event/${this.testEvent}`} target="_blank" rel="noopener">last test event</a>.</p>` : ""}
+      ${this.testEvent ? html`<p>Notification tests can attach frames from the <a href=${panelHref(`/event/${this.testEvent}`)} target="_blank" rel="noopener">last test event</a>.</p>` : ""}
       ${this.saveResource("recipient")}`;
   }
 

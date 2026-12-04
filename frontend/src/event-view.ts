@@ -1,3 +1,4 @@
+import { panelHref, showLiveView } from "./ingress";
 import { html, LitElement, type PropertyValues } from "lit";
 import { icon } from "./icons";
 import { keyed } from "lit/directives/keyed.js";
@@ -201,14 +202,14 @@ export class EventView extends LitElement {
 
   protected render() {
     const error = this._error ? html`<p class="notice error" role="alert">${this._error}</p>` : "";
-    if (!this.eventId) return html`<h2>Events</h2>${this.ruleId ? html`<p>Showing this profile's events. <a href="/ha-cem/events">View all events</a></p>` : ""}
+    if (!this.eventId) return html`<h2>Events</h2>${this.ruleId ? html`<p>Showing this profile's events. <a href=${panelHref("/events")}>View all events</a></p>` : ""}
       ${this._choices ? html`<p>${this._choices.count} events · ${this._choices.unreviewed} unreviewed · ${this._choices.protected} protected</p>` : ""}
       ${this.filtersView()}
       ${error}${this._rows ? this._rows.length ? repeat(this._rows, (event) => event.id, (event) => html`<article class="card">
-        <h3><a href=${`/ha-cem/event/${event.id}`}>${event.label}</a></h3>
+        <h3><a href=${panelHref(`/event/${event.id}`)}>${event.label}</a></h3>
         <p>${event.name}${event.site ? ` · ${event.site}` : ""} · ${new Date(event.created_at).toLocaleString("en")} · ${event.status.replaceAll("_", " ")}${event.test ? " · Test" : ""}</p>
         <p>${event.reviewed ? "Reviewed" : "Unreviewed"}${event.favorite ? " · Favorite" : ""}${event.protected ? " · Protected" : ""}</p>
-        ${event.thumbnail_ids.length ? html`<a aria-label=${`Open ${event.label} frames`} href=${`/ha-cem/event/${event.id}`} style="display:flex;gap:4px">
+        ${event.thumbnail_ids.length ? html`<a aria-label=${`Open ${event.label} frames`} href=${panelHref(`/event/${event.id}`)} style="display:flex;gap:4px">
           ${event.thumbnail_ids.map((id) => html`<ha-cem-frame-thumb .api=${this.api} .path=${`events/${event.id}/frames/${id}?thumb=1&format=json`}></ha-cem-frame-thumb>`)}
         </a>` : ""}
       </article>`) : html`<p>No events in this view.</p>` : this._error ? "" : html`<p role="status">Loading events…</p>`}
@@ -217,14 +218,14 @@ export class EventView extends LitElement {
     if (!event) return html`<h2>Event details</h2>${error}${this._error ? "" : html`<p role="status">Loading event…</p>`}`;
     const selected = event.frames.find((frame) => frame.id === this._selected);
     return html`<h2>${event.label}</h2><p>${event.name} · ${new Date(event.created_at).toLocaleString("en")} · ${event.status.replaceAll("_", " ")}${event.test ? " · Test" : ""}</p>
-      <a href=${event.rule_id ? `/ha-cem/events/${event.rule_id}` : "/ha-cem/events"}>Open event archive</a>
+      <a href=${panelHref(event.rule_id ? `/events/${event.rule_id}` : "/events")}>Open event archive</a>
       ${error}${this._jpeg && selected ? html`<img style="display:block;max-width:100%;max-height:70vh;margin-block:16px" src=${this._jpeg} alt=${`Saved frame ${selected.sequence}`}> ` : event.status === "capturing" ? html`<p role="status">Capturing event frames…</p>` : !event.frames.length ? html`<p>No verified frames were saved.</p>` : ""}
       <div class="buttons">${event.frames.map((frame) => html`<button aria-pressed=${String(frame.id === this._selected)} @click=${() => void this.choose(frame)}>${icon("image-outline")}
         ${event.cameras.find((cam) => cam.id === frame.camera_id)?.name ?? "Camera"} · Frame ${frame.sequence}</button>`)}</div>
       ${event.cameras.map((camera) => html`<article class="card"><h3>${camera.name}</h3>
         <p>${event.frames.filter((frame) => frame.camera_id === camera.id).length} / ${camera.requested} planned frames saved.</p>
         ${camera.errors.length ? html`<p>${camera.errors.map((code) => code.replaceAll("_", " ")).join(", ")}</p>` : ""}
-        <button @click=${() => this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: camera.live_entity }, bubbles: true, composed: true }))}>${icon("video-outline")}Open Live View</button>
+        <button @click=${() => showLiveView(this, camera.live_entity)}>${icon("video-outline")}Open Live View</button>
       </article>`)}
       ${keyed(`${event.id}:${event.metadata.revision}:${this._annotationKey}`, this.annotationForm(event.metadata))}
       <h3>Notification attempts</h3>${event.attempts.length ? html`<ul>${event.attempts.map((row) => html`<li>${row.channel} · ${row.outcome.replaceAll("_", " ")}</li>`)}</ul>` : html`<p>No delivery attempts recorded.</p>`}`;

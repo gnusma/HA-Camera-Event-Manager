@@ -1,4 +1,4 @@
-"""Serve the paired HAOS App runtime without starting a second HA server."""
+"""Serve the Camera Event Manager App through authenticated HAOS Ingress."""
 
 import asyncio
 import fcntl
@@ -7,7 +7,6 @@ import logging
 import os
 import re
 import signal
-from hmac import compare_digest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -15,17 +14,20 @@ from types import SimpleNamespace
 from aiohttp import ClientSession, web
 
 from custom_components.ha_cem.api import API_VIEWS
-from custom_components.ha_cem.app_transport import ACTOR_HEADER, BRIDGE_KEY, KEY_HEADER
-from custom_components.ha_cem.event_store import UUID, EventStore
+from custom_components.ha_cem.app_transport import exchange
+from custom_components.ha_cem.event_store import UUID
 from custom_components.ha_cem.models import IntegrationState
 from custom_components.ha_cem.schema import MAX_BODY
+from scripts.archive_backup import restore
 
-from .archive_backup import restore
-from .gateway import CoreGateway
+from .smtp_delivery import SmtpConfig
+from .standalone import StandaloneGateway
 
 _LOGGER = logging.getLogger(__name__)
 ASSET = Path(__file__).parents[1] / "custom_components/ha_cem/frontend/ha-cem-panel.js"
-ATTACHMENT_TOKEN = re.compile(r"[A-Za-z0-9_-]{32}\Z")
+SUPERVISOR_INGRESS_PEER = "172.30.32.2"
+APP_SLUG = re.compile(r"(?:local|[0-9a-f]{8})_ha_cem\Z")
+INGRESS_PATH = re.compile(r"/api/hassio_ingress/[A-Za-z0-9_-]{1,128}\Z")
 
 
 def prepare_storage(data_dir: Path, backup: Path, *, import_backup: bool) -> Path:
@@ -44,46 +46,80 @@ def prepare_storage(data_dir: Path, backup: Path, *, import_backup: bool) -> Pat
     return installation
 
 
-def make_web_app(key: str, gateway: CoreGateway) -> web.Application:
+def make_web_app(gateway: StandaloneGateway) -> web.Application:
     @web.middleware
     async def authorize(request, handler):
-        supplied = request.headers.get(KEY_HEADER, "")
-        if not BRIDGE_KEY.fullmatch(supplied) or not compare_digest(supplied, key):
-            return web.json_response({"code": "bridge_unauthorized"}, status=401)
-        if request.path.startswith("/api/ha_cem/"):
-            actor = request.headers.get(ACTOR_HEADER, "")
-            if not UUID.fullmatch(actor):
-                return web.json_response({"code": "bridge_unauthorized"}, status=403)
-            request["hass_user"] = SimpleNamespace(id=actor, is_admin=True)
-        return await handler(request)
+        # Supervisor strips caller-supplied identity headers before adding its own.
+        # request.remote is the transport peer; forwarded addresses are ignored.
+        if request.remote != SUPERVISOR_INGRESS_PEER:
+            raise web.HTTPForbidden()
+        actor = request.headers.get("X-Remote-User-Id", "")
+        groups = request.headers.get("X-Remote-User-Groups", "").split(",")
+        if not UUID.fullmatch(actor) or "system-admin" not in groups:
+            raise web.HTTPForbidden(text="Home Assistant administrator access required")
+        if request.method == "POST" and request.headers.get("X-HA-CEM-Request") != "1":
+            raise web.HTTPForbidden()
+        request["hass_user"] = SimpleNamespace(id=actor, is_admin=True)
+        response = await handler(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
 
     app = web.Application(middlewares=[authorize], client_max_size=MAX_BODY)
 
     async def asset(request):
         return web.FileResponse(ASSET, headers={"Cache-Control": "no-store"})
 
-    async def attachment(request):
-        token = request.match_info["token"]
-        runtime = gateway.runtime
-        if not runtime or not ATTACHMENT_TOKEN.fullmatch(token):
-            raise web.HTTPNotFound
-        path = runtime.events.notifier.take_attachment(token)
-        if path is None:
-            raise web.HTTPNotFound
-        data = await asyncio.to_thread(EventStore.read_file, path)
+    async def shell(request):
+        prefix = request.headers.get("X-Ingress-Path", "")
+        if not INGRESS_PATH.fullmatch(prefix):
+            raise web.HTTPBadRequest()
         return web.Response(
-            body=data, content_type="image/jpeg", headers={"Cache-Control": "no-store"}
+            content_type="text/html",
+            headers={
+                "Content-Security-Policy": (
+                    "default-src 'none'; script-src 'self'; "
+                    "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+                    "connect-src 'self'; frame-ancestors 'self'; "
+                    "base-uri 'self'; form-action 'none'"
+                )
+            },
+            text=f'''<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Camera Event Manager</title><base href="{prefix}/">
+<style>
+html,body{{height:100%;margin:0;font:14px system-ui,sans-serif}}
+@media(prefers-color-scheme:dark){{body{{--primary-background-color:#151515;
+--primary-text-color:#eee;--card-background-color:#202020;
+--secondary-background-color:#292929;--divider-color:#454545}}}}
+</style>
+<script type="module" src="assets/ha-cem-panel.js"></script></head>
+<body><ha-cem-panel data-ingress="{prefix}"></ha-cem-panel></body></html>''',
         )
 
-    app.router.add_get("/_bridge/asset", asset, allow_head=False)
-    app.router.add_get("/_bridge/attachment/{token}", attachment, allow_head=False)
+    async def status(request):
+        return web.json_response(
+            {
+                "id": request["hass_user"].id,
+                "ready": gateway.runtime is not None,
+                "revision": gateway.revision,
+            }
+        )
+
+    app.router.add_get("/", shell)
+    app.router.add_get("/assets/ha-cem-panel.js", asset)
+    app.router.add_get("/session", status)
+    app.router.add_get(r"/{view:[a-z][a-z-]*}", shell)
+    app.router.add_get(r"/{view:[a-z][a-z-]*}/{item:[a-f0-9]{32}}", shell)
     state = IntegrationState(active_entry_id="haos_app")
 
     def handle(handler):
         async def route(request):
             state.runtime = gateway.runtime
             if state.runtime is None:
-                return web.json_response({"code": "bridge_unavailable"}, status=503)
+                return web.json_response({"code": "core_unavailable"}, status=503)
             return await handler(request, **request.match_info)
 
         return route
@@ -96,7 +132,7 @@ def make_web_app(key: str, gateway: CoreGateway) -> web.Application:
     return app
 
 
-async def keep_connected(gateway: CoreGateway, stopping: asyncio.Event):
+async def keep_connected(gateway: StandaloneGateway, stopping: asyncio.Event):
     failures = 0
     while not stopping.is_set():
         try:
@@ -105,7 +141,7 @@ async def keep_connected(gateway: CoreGateway, stopping: asyncio.Event):
             failures += 1
             if failures in {1, 5} or failures % 30 == 0:
                 _LOGGER.warning(
-                    "Waiting for the paired Core bridge (%s)", type(error).__name__
+                    "Waiting for the Home Assistant API (%s)", type(error).__name__
                 )
         if not stopping.is_set():
             await asyncio.sleep(min(15, 2 + failures))
@@ -114,13 +150,12 @@ async def keep_connected(gateway: CoreGateway, stopping: asyncio.Event):
 def load_options(data):
     try:
         options = json.loads((data / "options.json").read_text())
-        key = options["bridge_key"]
-        if not BRIDGE_KEY.fullmatch(key):
+        if not isinstance(options, dict) or not isinstance(
+            options.get("restore_archive", False), bool
+        ):
             raise ValueError
-    except (OSError, KeyError, ValueError, TypeError):
-        raise SystemExit(
-            "Configure the App with a 64-character hexadecimal pairing key"
-        ) from None
+    except (OSError, ValueError):
+        raise SystemExit("The App options are unavailable or invalid") from None
     return options
 
 
@@ -140,11 +175,15 @@ async def main(data, config):
     if not token:
         raise SystemExit("The App requires a Supervisor token")
     try:
+        smtp = SmtpConfig.from_options(options)
+    except (ValueError, TypeError):
+        raise SystemExit("Check the App's TLS SMTP options") from None
+    try:
         storage = await asyncio.to_thread(
             prepare_storage,
             data,
             config / "import",
-            import_backup=options.get("import_backup", True),
+            import_backup=options.get("restore_archive", False),
         )
     except (OSError, ValueError, TypeError):
         raise SystemExit(
@@ -154,16 +193,24 @@ async def main(data, config):
     socket_url = os.environ.get(
         "HA_CEM_CORE_WEBSOCKET", "ws://supervisor/core/websocket"
     )
-    key = options["bridge_key"]
     async with ClientSession() as session:
-        gateway = CoreGateway(session, origin, socket_url, token, key, storage)
-        runner = web.AppRunner(make_web_app(key, gateway), access_log=None)
+        status, _, info = await exchange(
+            session,
+            "GET",
+            "http://supervisor/addons/self/info",
+            {"Authorization": f"Bearer {token}"},
+        )
+        slug = json.loads(info).get("data", {}).get("slug", "")
+        if status != 200 or not APP_SLUG.fullmatch(slug):
+            raise SystemExit("Supervisor did not identify the Camera Event Manager App")
+        gateway = StandaloneGateway(
+            session, origin, socket_url, token, storage, slug, smtp
+        )
+        runner = web.AppRunner(make_web_app(gateway), access_log=None)
         await runner.setup()
         site = web.TCPSite(runner, os.environ.get("HA_CEM_APP_HOST", "0.0.0.0"), 8099)
         await site.start()
-        _LOGGER.info(
-            "Camera Event Manager App is waiting for its Home Assistant bridge"
-        )
+        _LOGGER.info("Camera Event Manager is available through Home Assistant Ingress")
         await gateway.hass.async_start()
         stopping = asyncio.Event()
         work = asyncio.create_task(keep_connected(gateway, stopping))

@@ -78,16 +78,22 @@ def render_message(
 
 
 def android_payload(
-    event: dict, config: dict, cameras: list[dict], frames: list[dict]
+    event: dict,
+    config: dict,
+    cameras: list[dict],
+    frames: list[dict],
+    *,
+    panel_path: str = "/ha-cem",
+    background_image: bool = True,
 ) -> dict:
     preview = select_frame(event, frames)
-    snapshot = f"/ha-cem/event/{event['id']}"
+    snapshot = f"{panel_path}/event/{event['id']}"
     if preview:
         snapshot += f"?frame={preview['id']}"
     primary = next(
         (cam for cam in cameras if cam["id"] == event["primary_camera_id"]), cameras[0]
     )
-    archive = "/ha-cem/events"
+    archive = f"{panel_path}/events"
     if event["rule_id"]:
         archive += f"/{event['rule_id']}"
     if config["tag_mode"] == "camera":
@@ -115,7 +121,7 @@ def android_payload(
             },
         ],
     }
-    if preview:
+    if preview and background_image:
         data["image"] = frame_url(event, preview)
     return data
 
@@ -180,12 +186,16 @@ class Notifier:
 
     def target(self, channel: str, recipient: str) -> tuple[str, str, dict] | None:
         if gateway := self.hass.data.get(APP_GATEWAY):
+            if getattr(gateway, "standalone", False):
+                return gateway.notification_target(channel, recipient)
             targets = gateway.targets.get(channel, {})
             return targets.get(recipient) or targets.get(f"action:{recipient}")
         return native_target(self.hass, channel, recipient)
 
     def _email_link(self, relative: str) -> str:
         if gateway := self.hass.data.get(APP_GATEWAY):
+            if getattr(gateway, "standalone", False):
+                relative = gateway.panel_path + relative.removeprefix("/ha-cem")
             return gateway.external_url + relative
         return external_url(self.hass) + relative
 
@@ -347,6 +357,9 @@ class Notifier:
                 )
             else:
                 service_data.update(title=subject, message=message)
+                gateway = self.hass.data.get(APP_GATEWAY)
+                standalone = getattr(gateway, "standalone", False)
+                panel_path = gateway.panel_path if standalone else "/ha-cem"
                 known_android = any(
                     mapping["destination_id"].removeprefix("action:")
                     == recipient.removeprefix("action:")
@@ -355,10 +368,17 @@ class Notifier:
                 )
                 if service.startswith("mobile_app_") and known_android:
                     service_data["data"] = android_payload(
-                        event, config, cameras, frames
+                        event,
+                        config,
+                        cameras,
+                        frames,
+                        panel_path=panel_path,
+                        background_image=not standalone,
                     )
                 else:
-                    service_data["message"] += f"\nEvent: /ha-cem/event/{event['id']}"
+                    service_data["message"] += (
+                        f"\nEvent: {panel_path}/event/{event['id']}"
+                    )
             attempt = await self.store.attempt(
                 event["id"], utc_now(), channel, recipient, "submitting"
             )

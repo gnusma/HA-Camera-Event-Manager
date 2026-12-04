@@ -1,5 +1,14 @@
 # Changelog
 
+## Standalone App 0.9.4 — Release candidate
+
+- Uses Supervisor Ingress for **Open Web UI** and **Show in sidebar**, with
+  Home Assistant admin access and no manually configured pairing key.
+- Uses the Core REST and WebSocket APIs directly. Keeps App archive, drafts and
+  pauses in the existing App data directory across a same-App upgrade.
+- Supports optional certificate-verified TLS SMTP from the App and new
+  authenticated Android event links. The first standalone upgrade is manual.
+
 ## 0.9.3 — HAOS App bridge and distribution
 
 - Added separate GitHub App Store distribution with independent App versions

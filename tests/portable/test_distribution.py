@@ -9,7 +9,7 @@ from hashlib import file_digest
 from pathlib import Path
 from zipfile import ZipFile
 
-from scripts.release_metadata import release_version
+from scripts.release_metadata import app_release_version, release_version
 
 ROOT = Path(__file__).resolve().parents[2]
 INTEGRATION = ROOT / "custom_components" / "ha_cem"
@@ -85,6 +85,7 @@ def test_lockfile_matches_declared_frontend_dependencies():
 
 def test_release_package_is_numbered_and_repeatable(tmp_path):
     version = release_version(ROOT)
+    app_version = app_release_version(ROOT)
     command = [sys.executable, str(ROOT / "scripts/build-release.py")]
     first, second = tmp_path / "first", tmp_path / "second"
     for output in (first, second):
@@ -114,7 +115,7 @@ def test_release_package_is_numbered_and_repeatable(tmp_path):
         license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
         assert (INTEGRATION / "LICENSE").read_text(encoding="utf-8") == license_text
         assert bundle.read("custom_components/ha_cem/LICENSE").decode() == license_text
-        app_name = f"ha-cem-haos-app-{version}.zip"
+        app_name = f"ha-cem-haos-app-{app_version}.zip"
         app_archive = first / app_name
         assert app_archive.read_bytes() == (second / app_name).read_bytes()
         with app_archive.open("rb") as stream:
@@ -125,13 +126,19 @@ def test_release_package_is_numbered_and_repeatable(tmp_path):
         with ZipFile(app_archive) as app:
             assert app.testzip() is None
             assert all(member.startswith("ha_cem/") for member in app.namelist())
-            assert f"version: {version}\n" in app.read("ha_cem/config.yaml").decode()
-            assert "ports:" not in app.read("ha_cem/config.yaml").decode()
+            config = app.read("ha_cem/config.yaml").decode()
+            assert f"version: {app_version}\n" in config
+            assert "ports:" not in config and "bridge_key:" not in config
+            assert "ingress: true" in config and "panel_admin: true" in config
+            assert "restore_archive: false" in config and "import_backup:" not in config
             assert "ha_cem/worker/worker.py" in app.namelist()
-            assert "ha_cem/worker/archive_backup.py" in app.namelist()
+            assert "ha_cem/worker/standalone.py" in app.namelist()
+            assert "ha_cem/scripts/archive_backup.py" in app.namelist()
             for path in paths:
+                if path.endswith(("/const.py", "/manifest.json")):
+                    continue
                 assert app.read(f"ha_cem/{path}") == bundle.read(path)
-    repository_name = f"ha-cem-app-repository-{version}.zip"
+    repository_name = f"ha-cem-app-repository-{app_version}.zip"
     repository = first / repository_name
     assert repository.read_bytes() == (second / repository_name).read_bytes()
     with repository.open("rb") as stream:
@@ -158,7 +165,7 @@ def test_release_package_is_numbered_and_repeatable(tmp_path):
 
 def test_app_only_update_keeps_the_bridge_archive(tmp_path):
     bridge_version = release_version(ROOT)
-    major, minor, patch = (int(part) for part in bridge_version.split("."))
+    major, minor, patch = (int(part) for part in app_release_version(ROOT).split("."))
     app_version = f"{major}.{minor}.{patch + 1}"
     command = [sys.executable, str(ROOT / "scripts/build-release.py")]
     original, update = tmp_path / "original", tmp_path / "update"

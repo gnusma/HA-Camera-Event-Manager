@@ -1,8 +1,34 @@
 # Security and privacy design
 
+## Standalone HAOS App ingress
+
+The App listens on its internal Supervisor network, with no mapped host port.
+Browser traffic must originate from the Supervisor ingress peer. The App
+accepts only a valid Supervisor user ID with the `system-admin` group.
+Supervisor strips caller-supplied identity headers before inserting trusted
+values. Browser writes require a custom request header and JSON. Archived media
+uses the same admin check and no-store response policy as configuration.
+
+The App uses Supervisor's server-side credential to reach Core. It exposes
+neither the credential nor a browser-controlled service proxy. Capture and
+notifications dispatch only through the existing validated profiles and target
+checks. A selected script writes into a private, random temporary directory
+under `/share/ha_cem_capture`. App capture reads refuse symlinks, non-regular
+files and oversized responses. The App has read-only access to the default
+legacy media root. Its managed archive remains in the App's private data mount.
+
+Optional SMTP uses certificate-verified TLS, configured sender and recipient,
+and the existing size-bounded frame selection. Archived JPEGs go into MIME
+messages without a public URL. App Ingress links require the Home Assistant
+session, so standalone mobile push omits background inline images.
+
+[Supervisor Ingress](https://contributors.home-assistant.io/apps/guides/ingress/),
+[identity header handling in Supervisor 2026.12.0](https://github.com/home-assistant/supervisor/blob/2026.12.0/supervisor/api/ingress.py),
+[Core proxy access](https://contributors.home-assistant.io/apps/guides/communication/#home-assistant-core).
+
 ## Camera identification preview
 
-The admin-only preview accepts a current camera entity reference and explicit
+The native integration's admin-only preview accepts a current camera entity reference and explicit
 local-mains confirmation. It checks saved camera power and connection
 policies, rejects stream-backed stills, honors global and camera capture
 pauses, and shares the camera locks and request budgets with event capture.

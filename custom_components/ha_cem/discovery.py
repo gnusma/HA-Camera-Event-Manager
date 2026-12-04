@@ -97,9 +97,30 @@ def native_snapshot(hass: HomeAssistant) -> dict[str, Any]:
         }
         for device in devices.devices
     ]
+    return catalog_from_registry(
+        entities.entities.values(),
+        hass.states.async_all(),
+        device_rows,
+        entries,
+        services,
+        [
+            {"id": area.id, "name": safe(area.name)}
+            for area in ar.async_get(hass).areas.values()
+        ],
+        [
+            {"id": label.label_id, "name": safe(label.name)}
+            for label in lr.async_get(hass).labels.values()
+        ],
+    )
+
+
+def catalog_from_registry(
+    registry, state_rows, device_rows, entries, services, areas, labels
+):
+    """Normalize the same records for Core and for its WebSocket client."""
     device_map = {device["id"]: device for device in device_rows}
-    states = {state.entity_id: state for state in hass.states.async_all()}
-    registered = {entry.entity_id: entry for entry in entities.entities.values()}
+    states = {state.entity_id: state for state in state_rows}
+    registered = {entry.entity_id: entry for entry in registry}
     rows = []
     for entity_id in sorted(set(registered) | set(states)):
         entry = registered.get(entity_id)
@@ -227,12 +248,6 @@ def native_snapshot(hass: HomeAssistant) -> dict[str, Any]:
             device for device in device_rows if "mobile_app" in device["integrations"]
         ],
         "recipients": destinations,
-        "areas": [
-            {"id": area.id, "name": safe(area.name)}
-            for area in ar.async_get(hass).areas.values()
-        ],
-        "labels": [
-            {"id": label.label_id, "name": safe(label.name)}
-            for label in lr.async_get(hass).labels.values()
-        ],
+        "areas": areas,
+        "labels": labels,
     }

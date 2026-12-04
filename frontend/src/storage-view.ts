@@ -1,3 +1,4 @@
+import { panelHref } from "./ingress";
 import { html, LitElement, type PropertyValues } from "lit";
 import { icon } from "./icons";
 import { commonStyles } from "./styles";
@@ -157,7 +158,7 @@ export class StorageView extends LitElement {
       <section><h3>Retention preview</h3><button ?disabled=${busy} @click=${() => this.cleanup("preview")}>${icon("eye-outline")}Preview cleanup</button>
         ${this._preview ? html`<p role="status">${this._preview.candidates.length} eligible event(s) · ${size(this._preview.candidates.reduce((sum, item) => sum + item.bytes, 0))}</p>
           ${this._preview.more ? html`<p>This batch shows the first 100 eligible events.</p>` : ""}
-          <ul>${this._preview.candidates.map((item) => html`<li><a href=${`/ha-cem/event/${item.id}`}>${item.label}</a> · ${new Date(item.created_at).toLocaleString("en")} · ${item.files} frames</li>`)}</ul>
+          <ul>${this._preview.candidates.map((item) => html`<li><a href=${panelHref(`/event/${item.id}`)}>${item.label}</a> · ${new Date(item.created_at).toLocaleString("en")} · ${item.files} frames</li>`)}</ul>
           <button ?disabled=${busy || !this._preview.candidates.length} @click=${() => this.cleanup("execute")}>${icon("delete-sweep-outline")}Clean up previewed events</button>` : ""}
         ${status?.runs.some((row) => !row.finished_at) ? html`<button ?disabled=${busy} @click=${() => this.cleanup("retry")}>${icon("restart")}Retry pending cleanup</button>` : ""}
         ${status?.runs.length ? html`<h4>Recent cleanup runs</h4>

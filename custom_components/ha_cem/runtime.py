@@ -296,6 +296,22 @@ class Runtime:
                 "Manual notification targets are stored only; availability "
                 "and delivery are unverified."
             )
+        gateway = self.hass.data.get(APP_GATEWAY)
+        if getattr(gateway, "standalone", False):
+            if (
+                profile["notifications"]["mode"] in {"email", "both"}
+                and not gateway.smtp
+            ):
+                warnings.append(
+                    "Configure the App's TLS SMTP destination to deliver email."
+                )
+            if profile["capture"]["method"] == "native" and any(
+                camera["power"] in {"battery", "solar"} for camera in profile["cameras"]
+            ):
+                warnings.append(
+                    "Native battery/solar capture is unavailable in App mode. "
+                    "Use an approved capture script."
+                )
         for draft in self.repository.data["drafts"].values():
             if draft["id"] != draft_id and camera_ids & {
                 camera["ref"]["id"] for camera in draft["profile"]["cameras"]

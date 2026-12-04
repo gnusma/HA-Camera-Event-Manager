@@ -1,14 +1,11 @@
 """Translate the worker's HA operations into its authenticated Core connection."""
 
 import asyncio
-import json
 from itertools import count
 
 from aiohttp import ClientSession, WSMsgType
 from homeassistant.core import HomeAssistant, State
 
-from custom_components.ha_cem.app_bridge import CAPTURE_DEADLINE, WORKER_PATH
-from custom_components.ha_cem.app_transport import PROTOCOL, exchange
 from custom_components.ha_cem.const import APP_GATEWAY
 from custom_components.ha_cem.discovery import SENSITIVE, safe
 from custom_components.ha_cem.repository import RequestError
@@ -26,19 +23,17 @@ FIXED_EVENTS = frozenset(("state_changed", *CATALOG_EVENTS))
 
 
 class CoreGateway:
-    def __init__(self, session, origin, socket_url, token, key, storage) -> None:
+    def __init__(self, session, origin, socket_url, token, storage) -> None:
         self.session: ClientSession = session
         self.origin = origin
         self.socket_url = socket_url
         self.token = token
         self.headers = {"Authorization": f"Bearer {token}"}
-        self.key = key
         self.hass = HomeAssistant(str(storage))
         self.hass.data[APP_GATEWAY] = self
         self.runtime = None
         self.catalog: dict = {}
         self.entities: dict = {}
-        self.targets: dict = {}
         self.external_url = ""
         self.ws = None
         self.next_id = count(1)
@@ -46,40 +41,6 @@ class CoreGateway:
         self.bus_types: set[str] = set()
         self.bus_ready = asyncio.Event()
         self.dirty = asyncio.Event()
-
-    async def call(self, operation, args, *, binary=False):
-        status, _, content = await exchange(
-            self.session,
-            "POST",
-            f"{self.origin}{WORKER_PATH}/{operation}",
-            self.headers,
-            # The Supervisor Core proxy only forwards allowlisted HTTP headers.
-            json={"key": self.key, "arguments": args},
-            deadline=CAPTURE_DEADLINE + 5 if operation == "capture" else 35,
-        )
-        if status != 200:
-            code = "bridge_unavailable"
-            try:
-                candidate = json.loads(content).get("code", "")
-                if isinstance(candidate, str) and candidate.replace("_", "").isalnum():
-                    code = candidate[:60]
-            except (ValueError, AttributeError):
-                pass
-            if status in {408, 504}:
-                raise TimeoutError
-            raise RequestError(code, status)
-        return content if binary else json.loads(content)
-
-    async def refresh(self):
-        payload = await self.call("catalog", {})
-        if payload["protocol"] != PROTOCOL:
-            raise RequestError("bridge_protocol_mismatch", 503)
-        self.catalog = payload["catalog"]
-        self.targets = payload["targets"]
-        self.entities = {entry["id"]: entry for entry in self.catalog["entities"]}
-        self.external_url = payload["external_url"]
-        if self.hass.config.time_zone != payload["time_zone"]:
-            await self.hass.config.async_set_time_zone(payload["time_zone"])
 
     def snapshot(self):
         rows = []
@@ -115,29 +76,6 @@ class CoreGateway:
                 }
             )
         return self.catalog | {"entities": rows}
-
-    async def capture(self, camera, config):
-        return await self.call(
-            "capture", {"camera": camera, "config": config}, binary=True
-        )
-
-    async def preview(self, ref):
-        return await self.call("preview", {"ref": ref}, binary=True)
-
-    async def notify(self, channel, recipient, payload):
-        await self.call(
-            "notify", {"channel": channel, "recipient": recipient, "payload": payload}
-        )
-
-    async def scan(self, root, actor):
-        return await self.call("legacy_scan", {"root": root, "actor": actor})
-
-    async def image(self, token, frame, actor):
-        return await self.call(
-            "legacy_image",
-            {"token": token, "frame": frame, "actor": actor},
-            binary=True,
-        )
 
     async def socket_command(self, command, **data):
         identifier = next(self.next_id)
@@ -200,19 +138,13 @@ class CoreGateway:
                 async with asyncio.timeout(12):
                     await self.dirty.wait()
             except TimeoutError:
-                await self.call("ping", {})
+                await self.ping()
                 continue
             await asyncio.sleep(0.35)
             self.dirty.clear()
             await self.refresh()
             if self.runtime:
                 self.runtime.registry_changed(None)
-
-    async def notify_panel(self, event):
-        try:
-            await self.call("changed", {"generation": event.data["generation"]})
-        except (RequestError, TimeoutError):
-            pass
 
     async def run(self):
         self.bus_ids.clear()

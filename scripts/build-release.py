@@ -7,7 +7,7 @@ from hashlib import sha256
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo
 
-from release_metadata import VERSION_PATTERN, release_version
+from release_metadata import VERSION_PATTERN, app_release_version, release_version
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = Path("custom_components/ha_cem")
@@ -103,7 +103,9 @@ def build_haos_app(root: Path, integration: Path, output: Path, version: str) ->
             "translations/en.yaml": app / "translations/en.yaml",
             "worker/worker.py": app / "worker.py",
             "worker/gateway.py": app / "gateway.py",
-            "worker/archive_backup.py": root / "scripts/archive_backup.py",
+            "worker/standalone.py": app / "standalone.py",
+            "worker/smtp_delivery.py": app / "smtp_delivery.py",
+            "scripts/archive_backup.py": root / "scripts/archive_backup.py",
         }.items():
             write_member(
                 bundle, f"ha_cem/{name}", path.read_bytes().replace(b"\r\n", b"\n")
@@ -151,7 +153,14 @@ if __name__ == "__main__":
         integration = build(ROOT, args.out, args.tag)
         print(integration)
         if args.haos_app:
-            version = args.app_version or release_version(ROOT)
+            baseline = app_release_version(ROOT)
+            version = args.app_version or baseline
+            if tuple(map(int, version.split("."))) < tuple(
+                map(int, baseline.split("."))
+            ):
+                raise ValueError(
+                    f"This App source requires version {baseline} or newer"
+                )
             app = build_haos_app(ROOT, integration, args.out, version)
             print(app)
             print(build_app_repository(ROOT, app, args.out, version))

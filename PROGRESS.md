@@ -1858,3 +1858,110 @@ fixture and synthetic cameras.
   repository. The local verification and test status are recorded in
   `docs/HAOS_APP_MIGRATION.md`, `TEST_PLAN.md` and this log. Production Home
   Assistant was not modified.
+
+### App Store install feedback — 2026-12-04
+
+- The user reported no visible response after clicking Install. Read the public
+  App manifest and Dockerfile directly from GitHub. They are reachable and still
+  specify App `0.9.3`, Core `2026.12.0` or newer, and `amd64` and `aarch64`.
+  The published source App is built by Supervisor during installation. The public
+  GHCR base image `2026.12.0` had about 693 MB of compressed layers for `amd64`
+  and 678 MB for `aarch64` before host cache reuse. A cold pull may take several
+  minutes, while the previous disposable installation recorded a successful
+  `Starting build` and installation for `cf7ccc1f_ha_cem`.
+- The user's Supervisor logs and installed Core version were unavailable. The
+  cause on that installation remains unverified. Check Settings → System → Logs
+  → Supervisor for `cf7ccc1f_ha_cem` after a single click, and distinguish build
+  activity, an install error and a click that never starts a Supervisor job.
+  No code, publication or production HA changes were made.
+- The user's follow-up from the Core Supervisor WebSocket logger reported
+  `App Camera Event Manager is already installed` for `cf7ccc1f_ha_cem`.
+  Supervisor recognizes the GitHub App as installed. Continue from the installed
+  App page to pair, start and enable automatic updates. Running state and
+  pairing on the user's installation are still unverified.
+
+## M6 standalone HAOS App candidate 0.9.4 — 2026-12-04
+
+- The user approved an HAOS App with Open Web UI, Show in sidebar and no
+  manually configured bridge. The existing Marketplace integration remains a
+  separate supported deployment. The new App keeps the same Supervisor slug
+  and storage location. Its first bridge-to-Ingress upgrade is an explicit
+  breaking-version transition. Later compatible App-only updates use Supervisor.
+- The App uses Supervisor Ingress for browser authentication. It verifies the
+  request transport peer, Supervisor's user ID and the `system-admin` group.
+  Supervisor 2026.12.0 strips client-provided remote-user headers. State-changing
+  requests additionally require the App browser's JSON request header. The
+  Supervisor token stays server-side for Core API calls.
+- Direct Core WebSocket registry discovery and subscriptions reuse the shared
+  catalog, rule engine, Wizard, archive, pause and retention logic. The App uses
+  the Core camera proxy for explicit mains-camera stills. An approved script may
+  write a temporary JPEG under `/share/ha_cem_capture`, which the App reads with
+  the existing bounded file checks. Legacy previews use a read-only `/media`
+  mount. Direct native battery/solar capture is capability-gated because Core's
+  proxy does not expose a no-stream guarantee.
+- App-owned SMTP optionally sends MIME JPEGs over verified TLS or STARTTLS. An
+  existing Core SMTP configuration is not read. Push uses an authenticated App
+  link for the exact event and frame. Existing `/ha-cem` links from older alerts
+  require their original integration. Background inline JPEGs are unavailable in
+  standalone mode because they lack the Ingress session. Real Android and site
+  SMTP acceptance remain pending.
+- Verification plan: lint and build, native regression tests, portable package
+  and Ingress authorization tests, then upgrade the disposable HAOS App, open
+  the real Ingress page without the Core integration, check archived bytes,
+  capture and refresh, and compare Core uptime. No public release or production
+  Home Assistant changes are part of this candidate.
+
+### Standalone verification — 2026-12-05
+
+- The disposable HAOS 18.4 amd64 VM ran Core and Supervisor 2026.12.0.
+  Supervisor built the standalone code as a test-only `0.9.5` App to upgrade
+  the prior local fixture version. The CLI client timed out while the VM was
+  completing container replacement. Supervisor subsequently logged successful
+  completion and the installed App reported `0.9.5` with Ingress enabled.
+- Disabled the old Camera Event Manager integration in the disposable VM. Its
+  native `/ha-cem` panel was absent. The App **Show in sidebar** option and
+  authenticated Ingress session worked. Chromium followed the exact App event
+  URL, displayed its JPEG and opened the Monitoring Profile Wizard. The final
+  Ingress frontend bundle also passed the browser check with Material Design
+  icons rendered inside the iframe.
+- An authenticated Ingress API client discovered registered cameras and a
+  synthetic Mobile App destination, fetched a real synthetic JPEG through the
+  Core camera proxy, saved a new disabled draft, and found the pre-upgrade
+  draft and byte-identical archived JPEG. Anonymous archive access and a write
+  without the browser request marker were refused. Earlier preview requests
+  intermittently hit the bounded timeout on the emulated VM. Direct Core API
+  checks and the final Ingress preview passed.
+- A Supervisor-only restart of the standalone App preserved the exact active
+  pause record. Its Core container ID and start timestamp were identical before
+  and after the operation. The original process start also predated the App
+  update. Existing App storage remained mounted under the same identity.
+- Final code uses an explicit **Restore archive backup** option. A fixture
+  confirms a never-started old installation can start with empty storage even
+  when its previous options had `import_backup: true`. It also confirms an
+  existing App archive takes precedence over import options.
+- Verification commands: `.venv/Scripts/python.exe -m ruff check custom_components
+  haos_app scripts tests`, `ruff format --check` with the same arguments, and
+  `git diff --check` passed. `node .tools/npm/bin/npm-cli.js run check --prefix
+  frontend` passed lint, type checking, 13 component tests and the release
+  asset build. Production npm audit reported zero known vulnerabilities.
+  `/home/hacem/ha-cem-m0/fixture-env/bin/python -m pytest -q tests/ha tests/portable`
+  passed 79 tests. SMTP tests verify certificate-check settings and the exact
+  MIME JPEG bytes with a test transport. Standalone existing-script capture,
+  site SMTP, the Android handset buttons and automatic public App transitions
+  still require acceptance.
+- Modified `haos_app/{Dockerfile,STORE_README.md,config.yaml.in,gateway.py,
+  smtp_delivery.py,standalone.py,worker.py,translations/en.yaml}`, the shared
+  `custom_components/ha_cem/{discovery,legacy,notify,runtime}.py`, the Lit panel
+  and related views, new `frontend/src/ingress.ts`, icon dependency and notices,
+  release scripts, distribution and Ingress tests, and `README.md`,
+  `CHANGELOG.md`, `SECURITY_DESIGN.md`, `TEST_PLAN.md`,
+  `docs/HAOS_APP_MIGRATION.md` and this log.
+- The `0.9.4` standalone candidate has not been published. The public GitHub
+  App remains `0.9.3`. No changes were made to production Home Assistant.
+- `.venv/Scripts/python.exe scripts/build-release.py --tag 0.9.3 --haos-app
+  --out .ha-cem-dev/artifacts/standalone-0.9.4` generated the standalone App ZIP
+  (`b1506a2061b3b6f4285374b0ac34d5cc5efe55bd590d7115f843514cbbf9fd29`) and the
+  App Store repository ZIP
+  (`311d5f365abc681c849fe6010965745d84ab3b66ae9ec90b34f10de2aa44eea9`).
+  The published `0.9.3` integration asset and checksum were restored to the
+  regular local artifact folder from their previously verified public downloads.

@@ -1,7 +1,21 @@
 configuration:
-  bridge_key:
-    name: Bridge key
-    description: Use the same private 64-character hexadecimal key in the integration options.
-  import_backup:
-    name: Import backup
-    description: Import a verified archive at first start. Turn off only for an empty test archive.
+  restore_archive:
+    name: Restore archive backup
+    description: Enable only after placing a verified archive in the import folder.
+  smtp_host:
+    name: SMTP host
+    description: Optional. Leave blank to use Camera Event Manager without email.
+  smtp_port:
+    name: SMTP port
+    description: Defaults to 587.
+  smtp_encryption:
+    name: SMTP encryption
+    description: Defaults to STARTTLS. Use TLS for an implicit TLS endpoint.
+  smtp_sender:
+    name: SMTP sender
+  smtp_recipient:
+    name: SMTP recipient
+  smtp_username:
+    name: SMTP username
+  smtp_password:
+    name: SMTP password

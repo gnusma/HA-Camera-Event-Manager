@@ -8,6 +8,16 @@ from pathlib import Path
 VERSION_PATTERN = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 
 
+def app_release_version(root: Path) -> str:
+    config = (root / "haos_app/config.yaml.in").read_text(encoding="utf-8")
+    versions = re.findall(r"(?m)^version: (\S+)$", config)
+    if len(versions) != 1 or not VERSION_PATTERN.fullmatch(versions[0]):
+        raise ValueError(
+            "The App manifest requires one numeric MAJOR.MINOR.PATCH version"
+        )
+    return versions[0]
+
+
 def release_version(root: Path) -> str:
     component = root / "custom_components/ha_cem"
     manifest = json.loads((component / "manifest.json").read_text(encoding="utf-8"))
