@@ -1,0 +1,74 @@
+pause_notifications:
+  name: Pause notifications
+  description: Pause security notifications or technical health alerts for a configured scope.
+  fields:
+    scope:
+      required: true
+      selector:
+        select:
+          options: [global, site, group, profile, camera, sensor]
+    scope_id:
+      selector:
+        text:
+    channel:
+      default: both
+      selector:
+        select:
+          options: [both, push, email, health]
+    minutes:
+      default: 240
+      selector:
+        number:
+          min: 1
+          max: 10080
+          unit_of_measurement: min
+    confirmed:
+      required: true
+      selector:
+        boolean:
+resume_notifications:
+  name: Resume notifications
+  description: Resume a single pause by ID and revision. Other pauses still apply.
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+    revision:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 10000
+    confirmed:
+      required: true
+      selector:
+        boolean:
+extend_pause:
+  name: Change pause duration
+  description: Set a current timed pause to expire a number of minutes from now.
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+    revision:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 10000
+    minutes:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 10080
+          unit_of_measurement: min
+    confirmed:
+      required: true
+      selector:
+        boolean:
+get_active_pauses:
+  name: Get active pauses
+  description: Return currently applicable pause records for an administrator.

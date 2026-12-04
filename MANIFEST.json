@@ -1,0 +1,126 @@
+{
+  "handoff_date": "2026-12-03",
+  "status": "documentation_only",
+  "files": [
+    {
+      "path": ".gitignore",
+      "bytes": 244,
+      "sha256": "b8c85e4740144502d4f3acfe6b69cde82291131ba68c2807c74a07ee1ab146c1"
+    },
+    {
+      "path": "AGENTS.md",
+      "bytes": 3805,
+      "sha256": "17eec46ccd4b7c875e7227828699d49ddf3b6594b4aa692752c07134a71285da"
+    },
+    {
+      "path": "API_SPECIFICATION.md",
+      "bytes": 3071,
+      "sha256": "32928795a30dae17da60548d3ae30564478b7b49daeab0cdd2da35c759bbc0d2"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "bytes": 20402,
+      "sha256": "bb2bd25b9efbb0e68cfdb5e4dca1b83358dbc6cd381af058481066133253eb84"
+    },
+    {
+      "path": "CAMERA_ADAPTERS.md",
+      "bytes": 11288,
+      "sha256": "6beb6c4568805a94097e3f5472d57cd6250bd31a09369a48dbf3cb9572a5d2fa"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "bytes": 530,
+      "sha256": "43fb074c72a164933e4527810ebf8c6d3bc27b38484bbafe4673b64cb77da683"
+    },
+    {
+      "path": "CODEX_START.md",
+      "bytes": 1121,
+      "sha256": "cd6d81416d4abf7394ba094a36367590c46219c0f5879fcdd4c11bc29dcdb49a"
+    },
+    {
+      "path": "DATABASE_DESIGN.md",
+      "bytes": 4936,
+      "sha256": "c3fb12a344a3206559dfd2cf3fe0f1afc7facf824d9d69492aa7d99a998bdfa7"
+    },
+    {
+      "path": "DEVELOPMENT_ROADMAP.md",
+      "bytes": 5337,
+      "sha256": "e75c79aaab6b48d77fdca74f5dd9774ee2ed4014e3622b721a3fc0a6b5296031"
+    },
+    {
+      "path": "INSTALLATION.md",
+      "bytes": 2993,
+      "sha256": "aab03cccd57f44c2674dfaaa3ab502632c37136b860ef71dacfac0fa9b39fad5"
+    },
+    {
+      "path": "NOTIFICATION_ENGINE.md",
+      "bytes": 11781,
+      "sha256": "1cedbb5fa7fc77236c94c385abafe1d02ae3849f831db4aa5ae644b90730bb8f"
+    },
+    {
+      "path": "PROGRESS.md",
+      "bytes": 757,
+      "sha256": "6162e69bd43a698c6d635b00bc8a567686b89ad40c54faf1ed2b79a81e1a15e9"
+    },
+    {
+      "path": "PROJECT_SPECIFICATION.md",
+      "bytes": 57413,
+      "sha256": "bc4e16ec1659b16b2660d56b2ac752c78428aaf35ed7ef5df7ad61383a84da12"
+    },
+    {
+      "path": "README.md",
+      "bytes": 2354,
+      "sha256": "f9fd7b5adf01ac964aef3e5d10eb7cc735563fa049b8e71ec9e492a4c9782e18"
+    },
+    {
+      "path": "SECURITY_DESIGN.md",
+      "bytes": 5105,
+      "sha256": "bd193fefc84b198e4d663bd1ae44487265f03f22a307a374121201f6f84f1de6"
+    },
+    {
+      "path": "TEST_PLAN.md",
+      "bytes": 8128,
+      "sha256": "0b5a5f5dd9c32b94cceb73a2fcb62abea5fca7885acc19b721fbb2b52cd492e4"
+    },
+    {
+      "path": "UI_WIZARD_DESIGN.md",
+      "bytes": 11883,
+      "sha256": "c3ae36d822e2014a7e216faac16a3638a58376aad58dd783ea0d3cf6f76c7b5e"
+    },
+    {
+      "path": "tasks/M0_FOUNDATION.md",
+      "bytes": 1036,
+      "sha256": "a55c2bb99de6bf8913d3e87875f1dda8b0cab99ed461f425a0d77bb133af67c2"
+    },
+    {
+      "path": "tasks/M1_DISCOVERY_WIZARD.md",
+      "bytes": 1076,
+      "sha256": "44747ed800c321660d4dbd42ecf217f1e21ddefa85242f5e2386519dafaeb7db"
+    },
+    {
+      "path": "tasks/M2_RULE_ENGINE.md",
+      "bytes": 914,
+      "sha256": "5da5bf2fe547e44b42b904dbff9122da29889d65f98ca3568d6dc94bb8c35544"
+    },
+    {
+      "path": "tasks/M3_CAPTURE_NOTIFY_PAUSE.md",
+      "bytes": 1143,
+      "sha256": "df721f63051d44237e8fb9df6b4cf0ac85387591e65ff75cab30aa791d9b000b"
+    },
+    {
+      "path": "tasks/M4_ARCHIVE_STORAGE.md",
+      "bytes": 900,
+      "sha256": "9e9442148386b3a5c8d12083626a545f82abdad8dd3243ed0d51437a24bea870"
+    },
+    {
+      "path": "tasks/M5_HEALTH_PROFILES.md",
+      "bytes": 891,
+      "sha256": "511d09c2ab2de125879440bccf68e94dc7427f2b33bd009d7a49dd6322f1e38c"
+    },
+    {
+      "path": "tasks/M6_RELEASE.md",
+      "bytes": 857,
+      "sha256": "2bb8ca3fda921f7385c4c593d17d85d7870b732c7b9de8945e107bed560e4dee"
+    }
+  ]
+}

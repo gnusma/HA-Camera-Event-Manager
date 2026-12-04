@@ -1,0 +1,5 @@
+# Linux, Python >=3.14.2; fixture package pins HA Core 2026.10.4.
+# Keep this separate: the fixture release currently lags current stable HA.
+pytest-homeassistant-custom-component==0.13.375
+home-assistant-frontend==20260930.5
+ruff==0.17.6

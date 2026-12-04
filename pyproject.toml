@@ -1,0 +1,15 @@
+[tool.pytest.ini_options]
+testpaths = ["tests/portable"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+# Keep source parseable for portable Windows checks; HA itself requires 3.14.2+.
+target-version = "py312"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["ASYNC"]

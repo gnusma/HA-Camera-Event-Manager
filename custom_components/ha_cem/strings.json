@@ -1,0 +1,15 @@
+{
+  "title": "Camera Event Manager",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Camera Event Manager",
+        "description": "Add the administrator-only native panel for discovery, rules, event snapshots and notification pauses. Capture and delivery require explicit enablement."
+      }
+    },
+    "abort": {
+      "already_configured": "Camera Event Manager is already configured.",
+      "single_instance_allowed": "Only one Camera Event Manager instance is allowed."
+    }
+  }
+}

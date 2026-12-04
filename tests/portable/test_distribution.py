@@ -1,0 +1,65 @@
+"""Distribution checks only; these tests do not simulate Home Assistant."""
+
+import ast
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+INTEGRATION = ROOT / "custom_components" / "ha_cem"
+
+
+def test_installable_distribution_metadata_and_english_translations():
+    """Prevent a package with missing flow labels or bundled assets."""
+    manifest = json.loads((INTEGRATION / "manifest.json").read_text())
+    strings = json.loads((INTEGRATION / "strings.json").read_text())
+    english = json.loads((INTEGRATION / "translations/en.json").read_text())
+    assert manifest["domain"] == INTEGRATION.name
+    assert manifest["config_flow"] is True
+    assert manifest["single_config_entry"] is True
+    assert {"frontend", "http", "panel_custom"} <= set(manifest["dependencies"])
+    assert manifest["requirements"] == []
+    assert strings == english
+    assert strings["config"]["step"]["user"]["description"]
+    asset = INTEGRATION / "frontend/ha-cem-panel.js"
+    assert asset.is_file(), "Build frontend before packaging or running this check"
+    assert asset.stat().st_size > 1000
+    assert b"ha-cem-panel" in asset.read_bytes()
+    notices = (INTEGRATION / "THIRD_PARTY_NOTICES.txt").read_text()
+    assert "BSD 3-Clause License" in notices
+    assert "Google LLC" in notices
+
+
+def test_distribution_has_no_generated_secrets_or_media():
+    """Keep the installable folder limited to source, labels and code assets."""
+    forbidden = {".jpg", ".jpeg", ".png", ".db", ".sqlite", ".sqlite3", ".log"}
+    for path in INTEGRATION.rglob("*"):
+        assert path.suffix.lower() not in forbidden, str(path)
+        assert path.name not in {"secrets.yaml", ".env", ".storage"}
+
+
+def test_python_sources_parse_and_never_introduce_dynamic_code_execution():
+    """Keep dynamic execution out and SQLite confined to the event store."""
+    for path in INTEGRATION.rglob("*.py"):
+        source = path.read_text(encoding="utf-8")
+        tree = ast.parse(source, filename=str(path))
+        compile(tree, str(path), "exec")
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+                assert node.func.id not in {"eval", "exec", "__import__"}, str(path)
+            if isinstance(node, ast.Import):
+                assert not any(n.name == "subprocess" for n in node.names)
+                if any(n.name == "sqlite3" for n in node.names):
+                    assert path.name == "event_store.py"
+
+
+def test_lockfile_matches_declared_frontend_dependencies():
+    """Require exact direct versions and portable public registry URLs."""
+    package = json.loads((ROOT / "frontend/package.json").read_text())
+    lock = json.loads((ROOT / "frontend/package-lock.json").read_text())
+    for section in ("dependencies", "devDependencies"):
+        assert lock["packages"][""][section] == package[section]
+        for name, version in package[section].items():
+            assert lock["packages"][f"node_modules/{name}"]["version"] == version
+    for item in lock["packages"].values():
+        if "resolved" in item:
+            assert item["resolved"].startswith("https://registry.npmjs.org/")

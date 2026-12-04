@@ -1,0 +1,1 @@
+"""HA-CEM synthetic tests."""

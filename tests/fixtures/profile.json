@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "enabled": false,
+  "name": "",
+  "description": "",
+  "site": "",
+  "area_id": "",
+  "group": "",
+  "preset": "Custom",
+  "mode": "quick",
+  "cameras": [],
+  "primary_camera_id": "",
+  "entities": [],
+  "triggers": {
+    "mode": "ANY",
+    "mapping": "all",
+    "window": 30,
+    "items": []
+  },
+  "conditions": {
+    "operator": "AND",
+    "start": "",
+    "end": "",
+    "days": [],
+    "entities": [],
+    "state": "",
+    "debounce": 2,
+    "cooldown": 60,
+    "unavailable": "block"
+  },
+  "capture": {
+    "method": "native",
+    "script": [],
+    "frames": 3,
+    "offsets": [
+      1,
+      3,
+      6
+    ],
+    "timeout": 10,
+    "retries": 1,
+    "parallel": true,
+    "image": "last_valid"
+  },
+  "storage": {
+    "root_id": "managed_default",
+    "retention_days": 30,
+    "average_jpeg_kb": 250,
+    "events_per_day": 20,
+    "quota_mb": 0
+  },
+  "notifications": {
+    "mode": "push",
+    "recipients": [],
+    "email_recipients": [],
+    "manual_targets": [],
+    "mappings": [],
+    "template": "cam16_classic",
+    "title": "{camera_name} - {event_name}",
+    "message": "{event_name} | {actual_saved_count} snapshots saved | {local_time}",
+    "progressive": false,
+    "quiet": {"start": "", "end": ""},
+    "quiet_exempt": [],
+    "delivery": "group",
+    "email_attachments": "all",
+    "email_limit_mb": 10,
+    "pause_hours": 4,
+    "pause_channel": "both",
+    "pause_scope": "profile"
+  },
+  "health": {
+    "enabled": false,
+    "entities": [],
+    "hosts": [],
+    "providers": [],
+    "offline_seconds": 120,
+    "recovery": true,
+    "alerts": false,
+    "battery_alerts": false,
+    "quiet": {"start": "", "end": ""},
+    "maintenance": {"start": "", "end": ""},
+    "recipients": []
+  },
+  "actions": []
+}

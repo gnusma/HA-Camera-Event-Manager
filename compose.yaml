@@ -1,0 +1,26 @@
+name: ha-cem-m0-disposable
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:${HA_CEM_HA_VERSION:-2026.12.0}
+    ports:
+      - "127.0.0.1:18123:8123"
+    volumes:
+      - type: bind
+        source: ./.ha-cem-dev/config
+        target: /config
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./custom_components/ha_cem
+        target: /config/custom_components/ha_cem
+        read_only: true
+    environment:
+      TZ: UTC
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - disposable
+networks:
+  disposable:
+    internal: true
