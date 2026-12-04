@@ -96,6 +96,18 @@ test("actual disposable HA: native panel, routes, reload and unload", async ({ p
   // This locator crosses the actual HA shell's shadow DOM, not a local mock page.
   const sidebar = page.locator("ha-sidebar");
   await expect(sidebar.locator('a[href="/ha-cem"]')).toHaveCount(1);
+  const back = panel.getByRole("button", { name: "Back to previous page", exact: true });
+  // Opened directly, with no preceding Home Assistant page in browser history.
+  await back.click();
+  await expect(panel).not.toBeVisible();
+  await expect(page.locator("hui-root")).toBeVisible();
+  const dashboardUrl = page.url();
+  await sidebar.locator('a[href="/ha-cem"]').click();
+  await expect(panel.getByText("Discovery ready")).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL(dashboardUrl);
+  await sidebar.locator('a[href="/ha-cem"]').click();
+  await expect(panel.getByText("Discovery ready")).toBeVisible();
   await page.screenshot({ path: "test-results/ha-native-panel-desktop.png", fullPage: true });
   const lightBackground = await panel.evaluate((element) => getComputedStyle(element).backgroundColor);
   await page.emulateMedia({ colorScheme: "dark" });
@@ -108,11 +120,15 @@ test("actual disposable HA: native panel, routes, reload and unload", async ({ p
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(`${origin}/ha-cem/wizard`);
   await expect(panel.locator("ha-cem-wizard nav button")).toHaveCount(12);
+  await back.click();
+  await expect(page).toHaveURL(`${origin}/ha-cem`);
+  await wizardLink.click();
   await page.reload();
   await expect(page.locator("ha-cem-panel").getByRole("heading", { name: "Monitoring Profile Wizard" })).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(panel.getByRole("button", { name: "Open sidebar" })).toBeVisible();
+  await expect(back).toBeVisible();
   await page.screenshot({ path: "test-results/ha-native-panel-narrow.png", fullPage: true });
   await panel.getByRole("button", { name: "Open sidebar" }).click();
   await expect(sidebar.locator('a[href="/ha-cem"]')).toBeInViewport();

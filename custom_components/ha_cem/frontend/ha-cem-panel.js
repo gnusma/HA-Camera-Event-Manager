@@ -554,7 +554,7 @@ var G = o`
 function be(e) {
 	if (!e || typeof e != "object") return !1;
 	let t = e;
-	return t.schema_version === 1 && typeof t.integration_version == "string" && t.milestone === "M6" && t.monitoring_available === !0;
+	return t.schema_version === 1 && typeof t.integration_version == "string" && typeof t.milestone == "string" && t.monitoring_available === !0;
 }
 // src/domain.ts
 var xe = () => ({
@@ -2076,6 +2076,8 @@ var Ke = [
 		this.styles = [G, o`
     :host { display: block; height: 100%; overflow: auto; background: var(--primary-background-color, #fafafa); }
     header { display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: var(--app-header-background-color, var(--primary-color, #03a9f4)); color: var(--app-header-text-color, white); min-height: 64px; }
+    header button { flex: 0 0 44px; padding: 0; border: 0; background: transparent; font-size: 24px; }
+    header button:focus-visible { outline-color: currentColor; }
     h1 { font-size: 20px; font-weight: 500; margin: 0; }
     main { max-width: 1100px; padding: 20px; margin: auto; }
     nav { display: flex; gap: 6px; flex-wrap: wrap; margin-block: 16px; }
@@ -2133,25 +2135,27 @@ var Ke = [
 	async refresh() {
 		if (!this.hass?.user.is_admin || this._refreshing) return;
 		this._refreshing = !0;
-		let e = ++this._requestId;
+		let e = ++this._requestId, t = "Camera Event Manager did not respond. Check its setup in Settings → Devices & services, then refresh discovery.";
 		try {
-			if (!be(await this.hass.callApi("GET", "ha_cem/status"))) throw Error("Unsupported status schema");
-			let [t, n, r, i, a] = await Promise.all([
+			let n = await this.hass.callApi("GET", "ha_cem/status");
+			if (t = "The integration returned an unsupported API response. If you just updated it, restart Home Assistant and reopen this panel.", !be(n)) throw Error("Unsupported status schema");
+			t = "Camera discovery data could not be loaded. Refresh discovery to retry.";
+			let [r, i, a, o, s] = await Promise.all([
 				this.api("discovery?limit=200"),
 				this.api("drafts"),
 				this.api("settings"),
 				this.api("rules"),
 				this.api("library")
 			]);
-			for (; t.next_offset !== null;) {
-				let e = await this.api(`discovery?snapshot_id=${encodeURIComponent(t.snapshot_id)}&offset=${t.next_offset}&limit=200`);
-				if (e.snapshot_id !== t.snapshot_id || e.generation !== t.generation) throw Error("Discovery changed");
-				t.entities.push(...e.entities), t.next_offset = e.next_offset;
+			for (; r.next_offset !== null;) {
+				let e = await this.api(`discovery?snapshot_id=${encodeURIComponent(r.snapshot_id)}&offset=${r.next_offset}&limit=200`);
+				if (e.snapshot_id !== r.snapshot_id || e.generation !== r.generation) throw Error("Discovery changed");
+				r.entities.push(...e.entities), r.next_offset = e.next_offset;
 			}
 			if (e !== this._requestId || !this.isConnected) return;
-			this._catalog = t, this._drafts = n.drafts, this._defaults = n.defaults, this._rules = i, this._library = a.items, this._settingsDirty || (this._settings = r, this._settingsEdit = structuredClone(r.values)), this._error = "", this._loading = !1, await this.openRoute();
+			this._catalog = r, this._drafts = i.drafts, this._defaults = i.defaults, this._rules = o, this._library = s.items, this._settingsDirty || (this._settings = a, this._settingsEdit = structuredClone(a.values)), this._error = "", this._loading = !1, await this.openRoute();
 		} catch {
-			e === this._requestId && this.isConnected && (this._loading = !1, this._error = "Connection or discovery unavailable. Check that the integration is loaded, then refresh. Your unsaved edits are retained.");
+			e === this._requestId && this.isConnected && (this._loading = !1, this._error = `${t} Your unsaved edits are retained.`);
 		} finally {
 			e === this._requestId && (this._refreshing = !1);
 		}
@@ -2163,7 +2167,16 @@ var Ke = [
 		this.go(t.pathname.slice(7));
 	}
 	go(e, t = !1) {
-		e !== this.route.path.replace(/\/$/, "") && (this._internalRoute = !0, history[t ? "replaceState" : "pushState"](null, "", `/ha-cem${e}`), window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: t } })));
+		if (e === this.route.path.replace(/\/$/, "")) return;
+		this._internalRoute = !0;
+		let n = t ? history.state : { from: location.pathname + location.search + location.hash };
+		history[t ? "replaceState" : "pushState"](n, "", `/ha-cem${e}`), window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: t } }));
+	}
+	goBack() {
+		if ((this._dirty || this._settingsDirty) && !window.confirm("Discard unsaved changes?")) return;
+		this._dirty = !1, this._settingsDirty = !1;
+		let e = history.state?.from;
+		typeof e == "string" && /^\/(?![\\/])/.test(e) ? history.back() : (history.replaceState(null, "", "/"), window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: !0 } })));
 	}
 	async openRoute() {
 		if (!this._defaults) return;
@@ -2598,12 +2611,16 @@ var Ke = [
 		if (!this.hass) return P`<main role="status">Waiting for Home Assistant…</main>`;
 		if (!this.hass.user.is_admin) return P`<main role="alert">Administrator access required.</main>`;
 		let e = this.route.path.split("/").filter(Boolean)[0] ?? "";
-		return P`<header>${this.narrow ? P`<button aria-label="Open sidebar" @click=${() => this.dispatchEvent(new CustomEvent("hass-toggle-menu", {
+		return P`<header>
+      <button type="button" aria-label="Back to previous page" title="Back" @click=${this.goBack}><span aria-hidden="true">←</span></button>
+      ${this.narrow ? P`<button type="button" aria-label="Open sidebar" @click=${() => this.dispatchEvent(new CustomEvent("hass-toggle-menu", {
 			bubbles: !0,
 			composed: !0
-		}))}>☰</button>` : ""}<h1>Camera Event Manager</h1></header>
+		}))}>☰</button>` : ""}
+      <h1>Camera Event Manager</h1>
+    </header>
       <main><p class="muted">Administrator access · Passive rule evaluation · Capture and delivery require explicit enablement</p>
-        <div class="row"><button @click=${() => void this.refresh()}>Refresh discovery</button><button class="primary" @click=${() => this.newDraft()}>Create Monitoring Profile</button><span role="status">${this._catalog ? "Discovery ready" : this._loading ? "Loading discovery…" : "Disconnected"}${this._dirty ? " • Unsaved draft changes" : ""}</span></div>
+        <div class="row"><button @click=${() => void this.refresh()}>Refresh discovery</button><button class="primary" @click=${() => this.newDraft()}>Create Monitoring Profile</button><span role="status">${this._error && !this._catalog ? "Discovery unavailable" : this._catalog ? "Discovery ready" : "Loading discovery…"}${this._dirty ? " • Unsaved draft changes" : ""}</span></div>
         ${this._error ? P`<p class="notice error" role="alert">${this._error}</p>` : ""}${this._message ? P`<p class="notice" role="status">${this._message}</p>` : ""}
         <nav aria-label="Camera Event Manager views">${Ke.map(([t, n]) => P`<a href=${`/ha-cem${t ? `/${t}` : ""}`} aria-current=${e === t ? "page" : "false"} @click=${this.navigate}>${n}</a>`)}</nav>
         ${this.body()}

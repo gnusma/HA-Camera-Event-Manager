@@ -157,5 +157,7 @@ See [M5 verification](docs/M5_ACCEPTANCE.md) and the executed results in
 | R11 Upgrade and rollback | Installed the ZIP on stable Core, staged the archive with M5 code, then reapplied the ZIP. Verified exact JPEG and persisted state at each version. | PASS |
 | R11 Performance | Real archive queries over a synthetic 10,000-event index. Local ten-job burst with measured admission, worker cap, delivery and loop timing. | PASS in synthetic fixtures |
 | R11 Remote and site acceptance | Published version display, GitHub CI, HA OS, Android over LAN/Cloudflare and physical camera/provider tests. | NOT RUN |
+| R01 Native Back arrow | Back to the preceding HA page, fallback to the default dashboard on a direct link, Back from the Wizard, desktop and narrow layouts, cancelled departure with unsaved edits. | PASS on both Core targets and in component tests |
+| R10 Panel status handling | Unavailable status still leaves Back available. Compatible API schemas accept earlier milestone labels. Unsupported status has separate retry guidance. | PASS in component tests |
 
 See the [M6 runbook](docs/M6_ACCEPTANCE.md) and [PROGRESS.md](PROGRESS.md).

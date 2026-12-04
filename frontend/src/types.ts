@@ -12,7 +12,7 @@ export interface PanelRoute {
 export interface FoundationStatus {
   schema_version: 1;
   integration_version: string;
-  milestone: "M6";
+  milestone: string;
   monitoring_available: true;
 }
 
@@ -22,7 +22,7 @@ export function isFoundationStatus(value: unknown): value is FoundationStatus {
   return (
     status.schema_version === 1 &&
     typeof status.integration_version === "string" &&
-    status.milestone === "M6" &&
+    typeof status.milestone === "string" &&
     status.monitoring_available === true
   );
 }

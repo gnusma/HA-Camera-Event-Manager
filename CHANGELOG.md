@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.1 — Panel navigation and discovery feedback
+
+- Added a Back arrow in the native panel header, including the narrow layout.
+  Returns to the previous Home Assistant page or opens the default dashboard
+  for direct links.
+- Validate the status response by API schema and distinguish an unavailable
+  integration, an unsupported response and a discovery failure.
+
 ## 0.9.0 — M6 release candidate
 
 - Aligned the integration, frontend, CI installation package and intended

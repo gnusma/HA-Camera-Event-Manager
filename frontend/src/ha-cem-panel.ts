@@ -25,6 +25,8 @@ export class HaCemPanel extends LitElement {
   static styles = [commonStyles, css`
     :host { display: block; height: 100%; overflow: auto; background: var(--primary-background-color, #fafafa); }
     header { display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: var(--app-header-background-color, var(--primary-color, #03a9f4)); color: var(--app-header-text-color, white); min-height: 64px; }
+    header button { flex: 0 0 44px; padding: 0; border: 0; background: transparent; font-size: 24px; }
+    header button:focus-visible { outline-color: currentColor; }
     h1 { font-size: 20px; font-weight: 500; margin: 0; }
     main { max-width: 1100px; padding: 20px; margin: auto; }
     nav { display: flex; gap: 6px; flex-wrap: wrap; margin-block: 16px; }
@@ -145,9 +147,12 @@ export class HaCemPanel extends LitElement {
     if (!this.hass?.user.is_admin || this._refreshing) return;
     this._refreshing = true;
     const requestId = ++this._requestId;
+    let failure = "Camera Event Manager did not respond. Check its setup in Settings → Devices & services, then refresh discovery.";
     try {
       const status = await this.hass.callApi("GET", "ha_cem/status");
+      failure = "The integration returned an unsupported API response. If you just updated it, restart Home Assistant and reopen this panel.";
       if (!isFoundationStatus(status)) throw new Error("Unsupported status schema");
+      failure = "Camera discovery data could not be loaded. Refresh discovery to retry.";
       const [catalog, listing, settings, rules, library] = await Promise.all([
         this.api<Catalog>("discovery?limit=200"), this.api<DraftListing>("drafts"), this.api<Settings>("settings"),
         this.api<RuleListing>("rules"), this.api<{ schema_version: 1; items: LibraryItem[] }>("library"),
@@ -164,7 +169,10 @@ export class HaCemPanel extends LitElement {
       this._error = ""; this._loading = false;
       await this.openRoute();
     } catch {
-      if (requestId === this._requestId && this.isConnected) { this._loading = false; this._error = "Connection or discovery unavailable. Check that the integration is loaded, then refresh. Your unsaved edits are retained."; }
+      if (requestId === this._requestId && this.isConnected) {
+        this._loading = false;
+        this._error = `${failure} Your unsaved edits are retained.`;
+      }
     } finally { if (requestId === this._requestId) this._refreshing = false; }
   }
   private navigate(event: MouseEvent) {
@@ -178,8 +186,22 @@ export class HaCemPanel extends LitElement {
   private go(path: string, replace = false) {
     if (path === this.route.path.replace(/\/$/, "")) return;
     this._internalRoute = true;
-    history[replace ? "replaceState" : "pushState"](null, "", `/ha-cem${path}`);
+    const state = replace ? history.state : { from: location.pathname + location.search + location.hash };
+    history[replace ? "replaceState" : "pushState"](state, "", `/ha-cem${path}`);
     window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace } }));
+  }
+  private goBack() {
+    if ((this._dirty || this._settingsDirty) && !window.confirm("Discard unsaved changes?")) return;
+    this._dirty = false;
+    this._settingsDirty = false;
+    // Home Assistant records a predecessor only for navigation inside its UI.
+    const from: unknown = history.state?.from;
+    if (typeof from === "string" && /^\/(?![\\/])/.test(from)) {
+      history.back();
+      return;
+    }
+    history.replaceState(null, "", "/");
+    window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: true } }));
   }
   private async openRoute() {
     if (!this._defaults) return;
@@ -498,9 +520,13 @@ export class HaCemPanel extends LitElement {
     if (!this.hass) return html`<main role="status">Waiting for Home Assistant…</main>`;
     if (!this.hass.user.is_admin) return html`<main role="alert">Administrator access required.</main>`;
     const current = this.route.path.split("/").filter(Boolean)[0] ?? "";
-    return html`<header>${this.narrow ? html`<button aria-label="Open sidebar" @click=${() => this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true }))}>☰</button>` : ""}<h1>Camera Event Manager</h1></header>
+    return html`<header>
+      <button type="button" aria-label="Back to previous page" title="Back" @click=${this.goBack}><span aria-hidden="true">←</span></button>
+      ${this.narrow ? html`<button type="button" aria-label="Open sidebar" @click=${() => this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true }))}>☰</button>` : ""}
+      <h1>Camera Event Manager</h1>
+    </header>
       <main><p class="muted">Administrator access · Passive rule evaluation · Capture and delivery require explicit enablement</p>
-        <div class="row"><button @click=${() => void this.refresh()}>Refresh discovery</button><button class="primary" @click=${() => this.newDraft()}>Create Monitoring Profile</button><span role="status">${this._catalog ? "Discovery ready" : this._loading ? "Loading discovery…" : "Disconnected"}${this._dirty ? " • Unsaved draft changes" : ""}</span></div>
+        <div class="row"><button @click=${() => void this.refresh()}>Refresh discovery</button><button class="primary" @click=${() => this.newDraft()}>Create Monitoring Profile</button><span role="status">${this._error && !this._catalog ? "Discovery unavailable" : this._catalog ? "Discovery ready" : "Loading discovery…"}${this._dirty ? " • Unsaved draft changes" : ""}</span></div>
         ${this._error ? html`<p class="notice error" role="alert">${this._error}</p>` : ""}${this._message ? html`<p class="notice" role="status">${this._message}</p>` : ""}
         <nav aria-label="Camera Event Manager views">${NAVIGATION.map(([path, label]) => html`<a href=${`/ha-cem${path ? `/${path}` : ""}`} aria-current=${current === path ? "page" : "false"} @click=${this.navigate}>${label}</a>`)}</nav>
         ${this.body()}

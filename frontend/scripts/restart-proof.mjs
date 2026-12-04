@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-const [version, phase, expected = "0.9.0"] = process.argv.slice(2);
+const manifestUrl = new URL("../../custom_components/ha_cem/manifest.json", import.meta.url);
+const candidateVersion = JSON.parse(await readFile(manifestUrl, "utf8")).version;
+const [version, phase, expected = candidateVersion] = process.argv.slice(2);
 assert(["2026.10.4", "2026.12.0"].includes(version));
 assert(["prepare", "verify"].includes(phase));
-assert(expected === "0.9.0" || (phase === "verify" && expected === "0.7.0"));
+assert(expected === candidateVersion || (phase === "verify" && expected === "0.7.0"));
 const root = new URL(`../../.ha-cem-dev/core-${version}/`, import.meta.url);
 assert.equal((await readFile(new URL("DISPOSABLE_ONLY", root), "utf8")).trim(), "HA-CEM Disposable M0");
 const session = JSON.parse(await readFile(new URL("session.json", root), "utf8"));
@@ -39,7 +41,7 @@ assert.equal(config.location_name, "HA-CEM Disposable M0"); assert.equal(config.
 async function assertIntegration() {
   const status = await api("/api/ha_cem/status");
   assert.equal(status.integration_version, expected);
-  assert.equal(status.milestone, expected === "0.9.0" ? "M6" : "M5");
+  assert.equal(status.milestone, expected === "0.7.0" ? "M5" : "M6");
   assert.equal(status.monitoring_available, true);
 }
 let entries = (await api("/api/config/config_entries/entry")).filter((entry) => entry.domain === "ha_cem");

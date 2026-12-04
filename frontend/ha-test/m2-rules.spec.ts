@@ -79,7 +79,7 @@ test("actual M2: replay, staged commit, evaluation modes and reusable camera", a
   await emit();
   await expect.poll(async () => (await list()).recent.filter((row) => row.rule_id === id).length).toBe(1);
   await card.getByRole("button", { name: "Enter maintenance", exact: true }).click();
-  await expect(card).toContainText("maintenance");
+  await expect(card.getByText(/· maintenance ·/)).toBeVisible();
   await emit();
   expect((await list()).recent.filter((row) => row.rule_id === id)).toHaveLength(0);
   await card.getByRole("link", { name: "Edit staged draft", exact: true }).click();

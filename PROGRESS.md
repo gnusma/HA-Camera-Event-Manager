@@ -1,6 +1,6 @@
 # Development progress
 
-Checkpoint 2026-12-04. **M6 candidate 0.9.0 passed local verification. Publication and site acceptance remain pending.** Earlier entries are preserved as history.
+Checkpoint 2026-12-04. **M6 candidate 0.9.1 adds the native Back arrow. Publication and site acceptance remain pending.** Earlier entries are preserved as history.
 
 | Milestone | Status | Evidence |
 |---|---|---|
@@ -1392,3 +1392,58 @@ disposable sessions.
   RUN. A separate Android-accessible HA installation and supported test
   devices are still needed. Production HA and the public repository were
   untouched.
+
+## M6 panel patch 0.9.1 — 2026-12-04
+
+The user's screenshots showed a native panel header without a return
+control, and the generic discovery failure banner. The screenshot does
+not identify the failed API request or the live installation's state.
+
+- Added a keyboard-accessible **Back** arrow on desktop and narrow layouts.
+  Follow Home Assistant's same-app history marker to return to the
+  preceding page. A directly opened link takes the user to the default
+  dashboard. The existing unsaved-changes confirmation guards the arrow.
+  Preserve the history marker for navigation between views and the Wizard.
+  [Home Assistant routing and panels](https://contributors.home-assistant.io/frontend/architecture/routing-and-panels/)
+- Validate status by API schema and accept a compatible response with an
+  earlier milestone label. Distinguish an unavailable API, an unsupported
+  status response and unavailable discovery data. The Back arrow can be
+  used with discovery unavailable. No API or authorization changes.
+- Bumped the candidate to `0.9.1` to differentiate the patch in package
+  metadata and the versioned panel asset URL. Archive schema remains 3.
+  `python scripts/build-release.py --tag 0.9.1` generated
+  `.ha-cem-dev/artifacts/ha-cem-0.9.1.zip` and checksum
+  `8f2563801a08ee6ac6b10148a7591aa9b2524a8aa06e46f3123f9095fa41fcb4`.
+- Changed `frontend/src/ha-cem-panel.ts`, `frontend/src/types.ts`,
+  `frontend/test/panel.test.ts`, `frontend/ha-test/native-panel.spec.ts`,
+  `frontend/ha-test/m2-rules.spec.ts` and `frontend/scripts/restart-proof.mjs`.
+  Version metadata is in
+  `frontend/package.json`, `frontend/package-lock.json`,
+  `custom_components/ha_cem/const.py` and `custom_components/ha_cem/manifest.json`.
+  Rebuilt `custom_components/ha_cem/frontend/ha-cem-panel.js` and updated
+  `README.md`, `CHANGELOG.md`, `INSTALLATION.md`, `docs/M6_ACCEPTANCE.md`,
+  `TEST_PLAN.md` and `PROGRESS.md`.
+- `node .tools/npm/bin/npm-cli.js run check --prefix frontend` passed
+  lint, type checking, 11 component tests and the build.
+  `.venv/Scripts/python.exe -m pytest -q` passed all five portable tests.
+  `.venv/Scripts/python.exe -m ruff check custom_components tests scripts`
+  and `git diff --check` passed.
+- `npm run test:ha -- native-panel.spec.ts` passed on disposable Core
+  `2026.12.0` for direct-link fallback, Back from a dashboard and the
+  Wizard, narrow sidebar access, auth, reload and unload. The initial test
+  waited for the short dashboard URL before its router canonicalized it.
+  The new assertion waits for the dashboard UI. Screenshots are under
+  `.ha-cem-dev/evidence/0.9.1/2026.12.0`.
+- `python -m pytest -q tests/ha` passed all 62 Linux HA fixture tests.
+  `npm run test:ha` on Core `2026.10.4` passed the native navigation
+  scenario and the M1, M3, M4 and M5 scenarios. It exposed a race in the M2 assertion:
+  the maintenance button's label matched the check before its request
+  completed. The test now waits for the rendered maintenance status
+  before firing the synthetic signal. The isolated rerun with
+  `npm run test:ha -- m2-rules.spec.ts` passed.
+  Screenshots are under `.ha-cem-dev/evidence/0.9.1/2026.10.4`.
+- Stopped both disposable Core instances and the synthetic TLS SMTP
+  helper. Confirmed loopback ports 18123 and 2525 are closed.
+- Live installation, on-device Android acceptance and publication are
+  pending. The patch can be rolled back with the previous package and its
+  matching backup if needed, as described in [Installation](INSTALLATION.md).

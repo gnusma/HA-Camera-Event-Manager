@@ -6,7 +6,7 @@ import defaults from "../../tests/fixtures/profile.json";
 
 const profile = () => structuredClone(defaults) as Profile;
 const validation = { schema_version: 1, valid_for_review: false, activation_allowed: false, errors: [], warnings: ["Runtime unavailable"], checks: { capture: "not_implemented" } };
-const status = { schema_version: 1, integration_version: "0.9.0", milestone: "M6", monitoring_available: true };
+const status = { schema_version: 1, integration_version: "0.9.1", milestone: "M6", monitoring_available: true };
 const row = (id: string, domain = "camera", device = "device1"): EntityRow => ({
   id: `registry:${id}`, entity_id: `${domain}.example_${id}`, name: `Synthetic ${id}`, domain, device_id: device, config_entry_id: "entry1",
   integration: "synthetic", platform: "synthetic", area_id: "area1", labels: ["security"], category: "", disabled: "", hidden: "", flags: [], state: "idle", attributes: {}, supported_features: 0, last_updated: null, actionable: false, actions: [],
@@ -73,9 +73,25 @@ describe("M1 native panel components with synthetic HA objects", () => {
     const failing = vi.fn().mockRejectedValue(new Error("synthetic-sensitive-error"));
     const { panel } = await mount(true, failing);
     expect(panel.shadowRoot!.textContent).not.toContain("synthetic-sensitive-error");
-    expect(panel.shadowRoot!.querySelector('[role="alert"]')).not.toBeNull();
+    expect(panel.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain("did not respond");
+    const back = panel.shadowRoot!.querySelector<HTMLButtonElement>('header button')!;
+    back.click();
+    expect(location.pathname).toBe("/");
     panel.hass = { user: { id: "replacement-admin", is_admin: true }, callApi: good };
     await settle(panel); expect(panel.shadowRoot!.textContent).toContain("Discovery ready");
+  });
+  it("uses the API schema rather than the milestone label to check compatibility", async () => {
+    const good = client();
+    const compatible = vi.fn(async (method: string, path: string, payload?: unknown) =>
+      path === "ha_cem/status" ? { ...status, milestone: "M5" } : good(method, path, payload));
+    const { panel } = await mount(true, compatible);
+    expect(panel.shadowRoot!.textContent).toContain("Discovery ready");
+  });
+  it("explains an unsupported status response", async () => {
+    const incompatible = vi.fn().mockResolvedValue({ ...status, schema_version: 2 });
+    const { panel } = await mount(true, incompatible);
+    expect(panel.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain("unsupported API response");
+    expect(incompatible).toHaveBeenCalledTimes(1);
   });
   it("renders all 12 Wizard steps and preserves staged email/pause fields on save", async () => {
     const { panel, callApi } = await mount(); const form = await wizard(panel);
@@ -104,6 +120,9 @@ describe("M1 native panel components with synthetic HA objects", () => {
     change(form.shadowRoot!.querySelector<HTMLInputElement>("input")!, "Unsaved"); await settle(panel);
     window.confirm = vi.fn().mockReturnValue(false);
     cleanups.push(() => { Reflect.deleteProperty(window, "confirm"); });
+    const back = vi.spyOn(history, "back");
+    panel.shadowRoot!.querySelector<HTMLButtonElement>('header button')!.click();
+    expect(back).not.toHaveBeenCalled();
     panel.shadowRoot!.querySelector<HTMLAnchorElement>('a[href="/ha-cem/cameras"]')!.click(); await settle(panel);
     expect(location.pathname).toBe("/ha-cem/wizard");
     const before = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(before); expect(before.defaultPrevented).toBe(true);
