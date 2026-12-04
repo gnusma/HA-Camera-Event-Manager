@@ -7,8 +7,7 @@ from link** and enter `gnusma/HA-Camera-Event-Manager`. Connect GitHub if
 prompted, choose **Integration** if asked, then open the repository entry
 and install it. Complete setup under **Settings → Devices & services →
 Add integration → Camera Event Manager**. Use an administrator account to
-open the panel from the sidebar. Follow Home Assistant's restart prompt
-if it appears during an update.
+open the panel from the sidebar.
 
 The integration's minimum Core version is 2026.10.4. The standard
 `custom_components/ha_cem` package also supports manual installation.
@@ -20,6 +19,17 @@ Commit-based installations show a Git commit hash until Marketplace sees a
 published release. Refresh the repository entry after publication and install
 the numbered release to update the installed version.
 [Marketplace release guide](https://contributors.home-assistant.io/marketplace/guides/releases/#publish-github-releases)
+
+### Applying a Marketplace update
+
+If Home Assistant has already loaded Camera Event Manager, use **Restart Home
+Assistant** in the Marketplace repair to apply the update. This restarts Core.
+The host operating system stays running. The integration's **Reload** action
+reinitializes its config entry with the version already loaded by Core. Profile
+changes and notification pause controls in the panel take effect during normal
+operation. A saved pause keeps its original expiry across a Core restart.
+[Marketplace updates](https://www.home-assistant.io/integrations/marketplace/#keeping-installations-up-to-date)
+[Home Assistant restart controls](https://www.home-assistant.io/common-tasks/general/restarting/)
 
 ## Manual install, upgrade and rollback
 
@@ -43,10 +53,9 @@ the numbered release to update the installed version.
 
 The panel's **Back** arrow returns to the preceding Home Assistant page.
 Opening `/ha-cem` directly and pressing **Back** opens the default dashboard.
-The arrow stays available if discovery fails. After an update, use **Restart
-Home Assistant** if Marketplace requests it and then reopen the panel. If the
-integration is unavailable, check **Settings → Devices & services** and use
-**Refresh discovery** once the entry is loaded.
+The arrow stays available if discovery fails. If the integration is
+unavailable, check **Settings → Devices & services** and use **Refresh
+discovery** once the entry is loaded.
 
 **Refresh discovery** reports progress, completion time or failure beside the
 button. To identify a stream or NVR channel, open **Cameras** or the Wizard's

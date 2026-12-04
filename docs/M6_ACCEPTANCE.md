@@ -124,7 +124,8 @@ Cloudflare check. Keep the existing production connection configured.
 | Android on LAN | On the test server, validate English title and message, inline last valid JPEG, Security channel, high priority and action order. With two separate events, tap the older notification after receiving the newer one. **Snapshot** and the notification body open the older event. **Archive** opens the rule's filtered gallery. Select the older entry and verify its original image. **Live View** opens the selected camera. |
 | Android through Cloudflare | Disable Wi-Fi and confirm the app is using the test server's external HTTPS address. Repeat the LAN action and historical-image checks. |
 | Permissions | In the test HA, verify that a non-admin account cannot read the event JPEG, including via its direct URL. |
-| E-mail and pause | Send only to an approved test SMTP destination. Verify the received JPEG and historical link. Pause the selected notification channel, restart the test Core, and verify suppression before expiry and resumed delivery afterward. |
+| Site SMTP | Send a test notification only to the approved mailbox. Open the received message, confirm its exact event link and compare each decoded JPEG attachment with that event's saved frame. Record receipt separately from SMTP submission. |
+| Pause across restart | Confirm baseline delivery for a single-camera test profile. Pause both notification channels with a deadline long enough to restart the test Core. Trigger a new event after Core starts. Verify that capture and archive continue, the original deadline remains, and both channels are suppressed. Trigger a fresh event after expiry. Verify delivery resumes and the suppressed event was never sent. |
 | Camera power and archive | Verify the intended Imou or Reolink model, firmware, access mode and reported capabilities before provider-specific approval. Verify no idle capture requests on battery cameras and review storage ownership and retention before enabling test rules. |
 
 Keep the existing CAM16 automation until production migration is separately
@@ -132,6 +133,20 @@ approved. Set the test rule back to disabled when the scenario ends.
 The Android actions depend on Companion's URI routing and the connections
 configured for the originating server.
 [Companion notification navigation](https://companion.home-assistant.io/docs/notifications/notifications-basic/#opening-a-url)
+
+For the LAN scenario, set the test server's **Internal URL** and select the
+test Wi-Fi network in Companion. Enable **Persistent Connection** for the test
+server if testing Android Local Push. Record which transport was used. Keep
+the test endpoint on the approved LAN and use its own test account.
+[Android Local Push configuration](https://companion.home-assistant.io/docs/notifications/notification-local/#configuration)
+
+For a compatible LAN camera, configure the still image and live stream in
+the test HA's native camera integration. A camera with separate snapshot
+and stream URLs can use Generic Camera. Configure the approved sender and
+test mailbox in the test HA's SMTP integration and select its recipient in
+the Wizard. Enter credentials in the native setup forms.
+[Generic Camera setup](https://www.home-assistant.io/integrations/generic/#configuration)
+[SMTP setup](https://www.home-assistant.io/integrations/smtp/#configuration)
 
 Record the Core and Companion versions, network path, action results and
 camera model or capability in the test report. Record PASS, FAIL or BLOCKED

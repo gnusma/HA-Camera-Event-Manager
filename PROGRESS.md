@@ -1609,3 +1609,54 @@ fixture and synthetic cameras.
   and rollback, real camera/provider tests, site SMTP and archive layout
   are BLOCKED or NOT RUN. The available production instance is outside
   the authorized test setup.
+
+## M6 LAN and restart verification — 2026-12-04
+
+- The owner approved using a separate WSL Home Assistant for the LAN
+  acceptance. Staged the verified public 0.9.2 ZIP in a fresh disposable
+  Core 2026.12.0 config named `HA-CEM Disposable Companion LAN`, with
+  `mobile_app` enabled and HTTP on loopback port 18124. Verified HTTP 200
+  and confirmed onboarding is pending. Core reverted the initial YAML
+  HTTP setup when the confirmation window expired. Seeded the confirmed
+  loopback listener in the marked test config and verified that it starts
+  on the intended port. Installed `ffmpeg` and
+  `libturbojpeg0` in the disposable WSL distribution for camera tests.
+  The local relay probe forwarded onboarding from its allowed loopback
+  peer and rejected a second source. The LAN relay stays off pending the
+  approved handset's local address. No Windows firewall changes or
+  production changes were made.
+- The synthetic M3 browser scenario passed against the public ZIP.
+  A local two-minute test in `check-pause-restart.ps1` sent baseline
+  notifications to synthetic targets, stopped the exact marked WSL
+  Core, and started a new Core process. Both channels were suppressed for
+  a fresh event while the original deadline remained active. That event
+  still produced archived JPEGs. After expiry a new event submitted both
+  channels, preserved the baseline JPEG bytes and did not replay the
+  suppressed event. Verified the exact Snapshot URI, archive rule URI,
+  Live View entity URI and authenticated last-frame JPEG in the push payload.
+- `python3 scripts/inspect-m3-mail.py 2026.12.0` matched 69 byte-identical
+  MIME JPEGs in 23 received messages in the local TLS mailbox, including
+  the two timed-pause baseline and post-expiry messages. The mailbox
+  does not relay to external recipients. `.venv/Scripts/python.exe -m
+  pytest -q` passed 5 tests.
+- The six-test browser rerun passed five scenarios and timed out during
+  M4 fixture seeding. An interrupted synthetic event then appeared in
+  the cleanup preview. Preserved that archive, let Core create a fresh
+  fixture archive, and waited for the packaged integration to load.
+  The targeted `test:ha -- m4-archive.spec.ts` rerun passed with one case.
+  Restored the original synthetic archive and kept the retry archive.
+  Stopped the verification Core and synthetic SMTP and confirmed ports
+  18123 and 2525 are closed. The separate Companion lab remains on
+  loopback port 18124, with the LAN relay closed.
+- [HA's Marketplace integration guide](https://contributors.home-assistant.io/marketplace/guides/integrations/#restarts)
+  requires a Core restart to apply updates to already-loaded integrations.
+  Documented the restart and config entry Reload behavior in
+  `INSTALLATION.md`. Preserved the native package and schema. Updated
+  `docs/M6_ACCEPTANCE.md` and `TEST_PLAN.md` for the different test
+  evidence and manual continuation steps. Disposable probes live in
+  `.ha-cem-dev/site-acceptance/` and are excluded from source control.
+- Handset delivery and the three taps on Android over Wi-Fi are BLOCKED
+  pending the phone connection and observation. Native camera capture,
+  site SMTP receipt with JPEG and the pause scenario with those physical
+  endpoints are BLOCKED pending approved endpoints and configuration in
+  the test instance. The synthetic and real-device gates remain separate.
