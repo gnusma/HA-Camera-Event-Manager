@@ -35,6 +35,12 @@ This procedure requires the Camera Event Manager bridge release `0.9.3` and the
 separate App repository to be available on GitHub. Start in disposable HAOS with
 Core 2026.12.0 on `amd64` or `aarch64`.
 
+If the Store reports `could not read Username for 'https://github.com'` for
+the exact App URL below, check that it opens while signed out of GitHub. This
+installation path requires public access. A GitHub `404` and a failed anonymous
+Git clone mean the App repository is unavailable to Supervisor. Retry after
+publication using the same URL.
+
 1. Install or update **Camera Event Manager** to `0.9.3` from the existing
    [Marketplace repository](https://github.com/gnusma/HA-Camera-Event-Manager).
    Restart Core once to load the bridge files. Add the integration if this is

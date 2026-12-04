@@ -1806,3 +1806,55 @@ fixture and synthetic cameras.
   are NOT RUN. The previous manual Supervisor upgrade was on a local App. The M6
   real Android, physical camera and site SMTP gates remain open. No production
   HA installation or configuration was changed.
+
+### Public App repository access check
+
+- Reproduced the reported Git username error using `GIT_TERMINAL_PROMPT=0`
+  and `git -c credential.helper= ls-remote --exit-code <App repository> HEAD`
+  without GitHub credentials. The App URL returned exit code 128 and its
+  unauthenticated GitHub repository API returned HTTP 404. The Supervisor
+  repository ID in the report matched the expected `cf7ccc1f`.
+- The existing integration repository passed the same anonymous Git check and
+  identified public commit `5cc5c65`, whose integration manifest reports `0.9.3`.
+  GitHub still reports `0.9.2` as its latest numbered release.
+- Added the anonymous access check to `docs/HAOS_APP_MIGRATION.md`. The App
+  Store installation is blocked until the separate repository is publicly
+  accessible. The numbered bridge release still needs publication approval.
+  No GitHub or production Home Assistant changes were made.
+
+## M6 public GitHub distribution 0.9.3 — 2026-12-04
+
+- The user approved creating the public App Store repository and publishing the
+  numbered Core bridge release. Used the current public, CI-verified source
+  commit `5cc5c65658b70c4fde5dc2c637bda627ab73282b` for the bridge tag. Both
+  GitHub `portable` and `ha-fixtures` checks concluded success on that commit.
+  The local packaging check `python -m pytest -q tests/portable` passed 6 tests.
+- Published [Camera Event Manager Apps](https://github.com/gnusma/HA-Camera-Event-Manager-Apps)
+  at commit `8093fa84d0cbf38e01ba8dd1eb565191f8a1c607` with default branch
+  `main`. The payload came from the curated checksummed App repository ZIP.
+  `git -c credential.helper= clone -v --recursive --depth=1 --shallow-submodules --
+  https://github.com/gnusma/HA-Camera-Event-Manager-Apps <verification directory>`
+  with `GIT_TERMINAL_PROMPT=0` passed. The checkout contains `repository.yaml`
+  and `ha_cem/config.yaml` with version `0.9.3` and slug `ha_cem`. All 47 Git
+  blobs in the public clone matched the checksummed App bundle byte for byte.
+- Published [Release 0.9.3](https://github.com/gnusma/HA-Camera-Event-Manager/releases/tag/0.9.3)
+  and verified the public latest-release response, exact tag target and both
+  downloadable assets. The public integration ZIP SHA-256 matched
+  `478ed71e329f3499f1c831a63815c3491209ff154f92730e81b2b02cf7682df9`.
+- The disposable HAOS 18.4 amd64 VM with Supervisor 2026.12.0 added the public
+  URL through the Supervisor Store API (`POST /store/repositories`). Supervisor
+  cloned `cf7ccc1f`, advertised `0.9.3`, built and installed
+  `cf7ccc1f_ha_cem`, and returned `auto_update: true` after it was enabled via
+  `POST /addons/cf7ccc1f_ha_cem/options`. No second public App version was
+  published, so an automatic version transition remains NOT RUN.
+- The disposable Core used the downloaded bridge archive. The initial Core
+  restart loaded the new code. The shipped options flow paired the GitHub App
+  at `cf7ccc1f-ha-cem`, and authenticated `/api/ha_cem/status` returned App mode
+  and version `0.9.3`. The Home Assistant panel JavaScript loaded at
+  `/ha_cem_app_assets/ha-cem-panel.js?v=0.9.3`. The Core container ID and
+  start timestamp matched before and after the final pairing verification.
+  The VM speed required a longer worker startup wait before rechecking.
+- This operation modified GitHub release metadata and the separate App Store
+  repository. The local verification and test status are recorded in
+  `docs/HAOS_APP_MIGRATION.md`, `TEST_PLAN.md` and this log. Production Home
+  Assistant was not modified.
