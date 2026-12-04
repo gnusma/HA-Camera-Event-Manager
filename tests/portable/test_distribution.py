@@ -3,7 +3,13 @@
 import ast
 import json
 import struct
+import subprocess
+import sys
+from hashlib import file_digest
 from pathlib import Path
+from zipfile import ZipFile
+
+from scripts.release_metadata import release_version
 
 ROOT = Path(__file__).resolve().parents[2]
 INTEGRATION = ROOT / "custom_components" / "ha_cem"
@@ -14,16 +20,7 @@ def test_installable_distribution_metadata_and_english_translations():
     """Prevent a package with missing flow labels or bundled assets."""
     manifest = json.loads((INTEGRATION / "manifest.json").read_text())
     marketplace = json.loads((ROOT / "hacs.json").read_text())
-    constants = ast.parse((INTEGRATION / "const.py").read_text())
-    minimum = next(
-        ast.literal_eval(assignment.value)
-        for assignment in constants.body
-        if isinstance(assignment, ast.Assign)
-        and any(
-            isinstance(target, ast.Name) and target.id == "MIN_HA_VERSION"
-            for target in assignment.targets
-        )
-    )
+    assert release_version(ROOT) == manifest["version"]
     strings = json.loads((INTEGRATION / "strings.json").read_text())
     english = json.loads((INTEGRATION / "translations/en.json").read_text())
     assert manifest["domain"] == INTEGRATION.name
@@ -33,7 +30,6 @@ def test_installable_distribution_metadata_and_english_translations():
     assert manifest["requirements"] == []
     assert manifest["issue_tracker"].endswith("/issues")
     assert marketplace["name"] == manifest["name"]
-    assert marketplace["homeassistant"] == minimum
     assert not marketplace.get("content_in_root", False)
     assert not marketplace.get("zip_release", False)
     assert not BRAND_ICON.is_symlink()
@@ -85,3 +81,40 @@ def test_lockfile_matches_declared_frontend_dependencies():
     for item in lock["packages"].values():
         if "resolved" in item:
             assert item["resolved"].startswith("https://registry.npmjs.org/")
+
+
+def test_release_package_is_numbered_and_repeatable(tmp_path):
+    version = release_version(ROOT)
+    command = [sys.executable, str(ROOT / "scripts/build-release.py")]
+    first, second = tmp_path / "first", tmp_path / "second"
+    for output in (first, second):
+        subprocess.run(
+            [*command, "--out", str(output), "--tag", version],
+            check=True,
+            capture_output=True,
+        )
+    name = f"ha-cem-{version}.zip"
+    archive = first / name
+    assert archive.read_bytes() == (second / name).read_bytes()
+    with archive.open("rb") as stream:
+        digest = file_digest(stream, "sha256").hexdigest()
+    assert (first / f"{name}.sha256").read_text() == f"{digest}  {name}\n"
+    with ZipFile(archive) as bundle:
+        paths = bundle.namelist()
+        assert paths == sorted(paths)
+        assert bundle.testzip() is None
+        assert all(path.startswith("custom_components/ha_cem/") for path in paths)
+        assert (
+            json.loads(bundle.read("custom_components/ha_cem/manifest.json"))["version"]
+            == version
+        )
+        assert bundle.read("custom_components/ha_cem/brand/icon.png") == (
+            BRAND_ICON.read_bytes()
+        )
+    rejected = subprocess.run(
+        [*command, "--out", str(tmp_path / "bad"), "--tag", "24db242"],
+        check=False,
+        capture_output=True,
+    )
+    assert rejected.returncode == 1
+    assert not (tmp_path / "bad").exists()

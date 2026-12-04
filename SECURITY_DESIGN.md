@@ -1,5 +1,14 @@
 # Security and privacy design
 
+## M6 release and backup boundary
+
+The manual-install ZIP uses a fixed package root and an allowlist for assets.
+Build checks keep the runtime version, HA manifest, frontend and release tag
+aligned. The optional Linux backup uses the Core instance lock, copies only
+the HA-CEM Store, SQLite snapshot and indexed JPEGs, and validates SHA-256
+before staging a restore. Backups contain sensitive data. Store them in
+private protected storage with access equivalent to the Home Assistant config.
+
 ## M5 health boundary
 
 Health reads only explicitly linked HA states. The administrator API

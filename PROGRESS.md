@@ -1,6 +1,6 @@
 # Development progress
 
-Checkpoint 2026-12-04. **M5 disposable checks passed and await review. M3 Android environment acceptance remains pending.** Earlier entries are preserved as history.
+Checkpoint 2026-12-04. **M6 candidate 0.9.0 passed local verification. Publication and site acceptance remain pending.** Earlier entries are preserved as history.
 
 | Milestone | Status | Evidence |
 |---|---|---|
@@ -9,11 +9,13 @@ Checkpoint 2026-12-04. **M5 disposable checks passed and await review. M3 Androi
 | M2 | OWNER APPROVED | Typed rules, replay, staged commit, evaluation modes, and actual browser/restart results on both targets |
 | M3 | DISPOSABLE TESTS PASS / ANDROID GATE PENDING | Native and script capture, exact JPEG links, SMTP TLS MIME delivery and restart-safe pauses |
 | M4 | DISPOSABLE TESTS PASS / OWNER APPROVED NEXT PHASE | Private archive migration, native gallery and Storage views, confirmed cleanup and restart recovery |
-| M5 | DISPOSABLE TESTS PASS / REVIEW PENDING | Passive health, power telemetry, quiet hours, persistent request budgets and sites |
-| M6 | NOT STARTED | None |
+| M5 | DISPOSABLE TESTS PASS / OWNER APPROVED NEXT PHASE | Passive health, power telemetry, quiet hours, persistent request budgets and sites |
+| M6 | LOCAL VERIFICATION PASS / RELEASE GATE OPEN | Numbered ZIP, backup/restore and rollback verified on disposable Core |
 
 ## Current task
-M0 Foundation only. Stop before M1 and obtain human review. The original workspace is documentation-only and is not a Git repository; preserve the handoff archive and source requirements.
+
+Review the M6 candidate and complete the release gates recorded below. Post-v1
+work remains deferred. The original M0 plan follows as history.
 
 ## Assumptions and implementation plan (2026-12-03)
 
@@ -1228,3 +1230,165 @@ for `icon.png` and the `dark_icon@2x.png` fallback. The update is in the
 local working copy.
 The owner's installed instance and the public catalog were outside the
 test environment.
+
+## M6 authorization and plan — 2026-12-04
+
+The owner asked to advance the roadmap and replace the commit hashes shown
+in Home Assistant Marketplace with readable versions. The screenshot is
+evidence of the update screen. An unauthenticated GitHub API read confirmed
+that the repository had zero tags and zero published releases.
+
+Prepare `0.9.0` within the M6 scope and keep the manifest, runtime, frontend
+package and release identity synchronized. Build a deterministic local
+manual-install artifact. Exercise an offline backup and staged restore,
+harden file/index ordering, and benchmark gallery queries on synthetic
+data. Run the existing suite and both disposable Core targets. The
+Marketplace selects a published release's tag, so end-to-end remote
+version display remains a publication test. The license decision and
+Android, hardware and production gates remain open.
+[Marketplace version selection](https://contributors.home-assistant.io/marketplace/guides/releases/#publish-github-releases)
+
+## M6 implementation and verification — 2026-12-04
+
+### Decisions and compatibility
+
+- Selected `0.9.0` from the M6 roadmap range. Use exact tag `0.9.0` and a
+  published GitHub Release for Marketplace. CI validates tag and metadata
+  agreement and builds a manual-install artifact. There is no publish step.
+- The candidate retains archive schema 3 and the M5 HA Store format. The
+  backup tool uses the Linux Core `.ha_run.lock` protocol, which was checked
+  in the pinned 2026.10.4 runtime and the 2026.12.0 source. Require an offline
+  source, a new destination, checked fixed paths and integrity verification.
+  Keep the private backup outside the config tree. HA's own backup covers
+  its registries, config entry, auth and other general configuration.
+- Reject SQLite foreign key and sequence conflicts before publishing a
+  frame file. A disk write failure rolls back the pending row. Abrupt
+  interruption at the filesystem/SQLite commit boundary can still leave
+  an unindexed file. The backup only selects indexed JPEGs and leaves the
+  source files untouched.
+- Reviewed the HTTP admin checks, authenticated event and frame access,
+  exact private paths and one-use SMTP attachment handshake. Kept the
+  existing native panel module URL version query and HA 2026.10.4 minimum.
+  The Git credential-signature scan reported zero matches across the three
+  reachable commits. The tracked runtime-media/credential path scan
+  reported zero matches. These were targeted checks.
+
+### Executed checks
+
+| Command or operation | Result |
+| --- | --- |
+| `.venv/Scripts/python.exe -m ruff check custom_components tests scripts` and `.venv/Scripts/python.exe -m ruff format --check custom_components tests scripts` | PASS, 50 files formatted |
+| `.venv/Scripts/python.exe -m pytest -q` | 5 passed, including version agreement, ZIP repeatability and rejection of the commit hash as a tag |
+| `node .tools/npm/bin/npm-cli.js run check --prefix frontend` | ESLint, TypeScript, 9 tests, build and license notice generation passed |
+| `node .tools/npm/bin/npm-cli.js audit --omit=dev --audit-level=high --prefix frontend` | 0 vulnerabilities reported for production dependencies |
+| `/home/hacem/ha-cem-m0/fixture-env/bin/python -m pytest -q tests/ha tests/portable` | 67 passed on Linux, including 62 HA fixtures |
+| `python -m pip check` in both Core venvs | No broken requirements |
+| `python scripts/build-release.py --tag 0.9.0` in Windows and Linux | Byte-identical 429,914-byte ZIP, SHA-256 `c6110947590bbddd219e7eea04d0be1f0a18470cd5a2167d383da4397de7cfa1` |
+| `python scripts/build-release.py --tag 24db242` | Expected exit 1, the tag must equal `0.9.0` |
+| `python -m scripts.benchmark_archive`, `python -m pytest -q -s tests/ha/test_m6.py` | Measured archive pagination and capture burst under synthetic load. Results and method in [M6 runbook](docs/M6_ACCEPTANCE.md). |
+| `git diff --check` | PASS |
+
+Installed with `python3 scripts/install-m1-fixture.py VERSION --milestone
+M6` for `2026.10.4` and `2026.12.0`. Core ran from each marked
+configuration on loopback with the synthetic SMTP TLS CA. For each version,
+ran `node frontend/scripts/prepare-m1-fixture.mjs VERSION`,
+`node .tools/npm/bin/npm-cli.js run test:ha --prefix frontend` and
+`node frontend/scripts/restart-proof.mjs VERSION prepare`. Both versions
+passed all six real browser scenarios. Screenshots are under
+`.ha-cem-dev/evidence/M6/VERSION`. Tokens were used only inside the
+disposable sessions.
+
+- Minimum Core 2026.10.4 used the staged output of
+  `python3 scripts/archive_backup.py backup SOURCE BACKUP` and
+  `python3 scripts/archive_backup.py restore BACKUP STAGING` inside the
+  stopped disposable config. The proof invoked the same CLI functions in
+  the local migration harness and preserved the original archive and
+  Store paths. After startup, `node frontend/scripts/restart-proof.mjs
+  2026.10.4 verify` verified the same config entry, draft, rule, exact JPEG,
+  archive audit, pause and health incident. All six resume-mode checks
+  passed.
+- Stable Core 2026.12.0 ran the verified ZIP as a manual upgrade on schema
+  3 and passed all six browser scenarios. Tested rollback using the
+  preserved M5 code and a verified staged archive. `node
+  frontend/scripts/restart-proof.mjs 2026.12.0 verify 0.7.0` confirmed
+  the same entry and data under M5. Reapplied the same 0.9.0 ZIP code,
+  restarted Core, and repeated the proof and all six resume-mode checks
+  successfully. Kept the original disposable archive and old code
+  snapshots to allow reversal.
+- Corrected the first backup test's layout so the synthetic HA source and
+  destination were siblings. Corrected ZIP ordering and line endings so
+  Windows and Linux produced identical bytes. Both cases were rechecked.
+- Stopped both Core targets with `scripts/stop-ha-runtime.py`, stopped
+  the exact synthetic SMTP helper, and confirmed loopback ports 18123 and
+  2525 closed.
+- The standalone `python3 scripts/archive_backup.py backup SOURCE BACKUP`
+  and `python3 scripts/archive_backup.py restore BACKUP STAGING` commands
+  also passed against the stopped stable Core. `cmp` confirmed matching
+  SQLite and Store bytes between backup and staged restore. WSL emitted a
+  cold-start systemd user-session warning and the command exited 0.
+
+### Modified files and local artifacts
+
+- Runtime and distribution: `custom_components/ha_cem/const.py`,
+  `manifest.json`, `api.py`, `diagnostics.py`, `event_store.py`,
+  and `frontend/ha-cem-panel.js` in the component.
+- Frontend and browser proof: `frontend/package.json`,
+  `frontend/package-lock.json`, `frontend/src/types.ts`,
+  `frontend/test/panel.test.ts`, `frontend/ha-test/m3-events.spec.ts`,
+  `frontend/ha-test/m4-archive.spec.ts`, `frontend/ha-test/m5-health.spec.ts`,
+  and `frontend/scripts/restart-proof.mjs`.
+- Tools and CI: `scripts/archive_backup.py`,
+  `scripts/benchmark_archive.py`, `scripts/build-release.py`,
+  `scripts/release_metadata.py`, `scripts/install-m1-fixture.py`
+  and `.github/workflows/checks.yml`.
+- Python tests: `tests/ha/test_foundation.py`, `tests/ha/test_m4.py`,
+  `tests/ha/test_m6.py` and `tests/portable/test_distribution.py`.
+- Documentation: `README.md`, `CHANGELOG.md`, `INSTALLATION.md`,
+  `SECURITY.md`, `SECURITY_DESIGN.md`, `TEST_PLAN.md`,
+  `docs/M6_ACCEPTANCE.md`, `tasks/M6_RELEASE.md` and `PROGRESS.md`.
+- Generated `.ha-cem-dev/artifacts/ha-cem-0.9.0.zip` and its
+  `.zip.sha256`. Evidence, synthetic input and runtime files are ignored.
+
+### Release gate
+
+- NOT RUN: GitHub CI execution and installation of a published numbered
+  release from HA Marketplace. The owner previously reported successful
+  Marketplace installation at a commit. Official Marketplace guides explain
+  how a published release's tag becomes the available version. Publish
+  only after explicit authorization and a license decision, then verify both
+  displayed versions in a disposable HA OS installation.
+- NOT RUN: Android Companion over LAN and Cloudflare and actual camera,
+  provider and external SMTP validation. WSL lacks FFmpeg and libturbojpeg.
+  Fixture snapshots, loopback TLS SMTP and private archive flows passed.
+- OPEN: license approval and site archive layout. Production Home
+  Assistant, remote branches and GitHub Releases were left unchanged.
+  Stop at the M6 review gate before publication or post-v1 work.
+
+## M6 Marketplace continuation — 2026-12-04
+
+- Read the public GitHub repository, tags and releases endpoints for
+  `gnusma/HA-Camera-Event-Manager` with PowerShell `Invoke-RestMethod`
+  and `Invoke-WebRequest`. The repository was public on `main` and had zero
+  tags and zero releases.
+- Ran `.venv/Scripts/python.exe -m pytest -q`. All five tests passed.
+  `Get-FileHash .ha-cem-dev/artifacts/ha-cem-0.9.0.zip` matched the expected
+  SHA-256 `c6110947590bbddd219e7eea04d0be1f0a18470cd5a2167d383da4397de7cfa1`.
+- Ran the ignored development probe in the installed Core 2026.12.0 venv:
+
+  ```powershell
+  wsl.exe -d HA-CEM-M0 -u hacem --cd /home/hacem/ha-cem-m0/worktree --exec /home/hacem/ha-cem-m0/stable-env/bin/python '/mnt/e/_Code/HA Camera Event Manager/.ha-cem-dev/m6-marketplace-version-probe.py'
+  ```
+
+  PASS. The actual Marketplace repository and update entity classes showed
+  `fc2f56e` and `24db242` for the installed and available commit, ignored
+  draft and opt-in beta releases in normal mode, and reported `0.9.0` as
+  latest and then installed after the issued version selection. The GitHub
+  response and disk write were substituted locally. Live GitHub download and
+  the on-screen Marketplace update remain NOT RUN.
+- Updated `docs/M6_ACCEPTANCE.md` and `PROGRESS.md` with the numbered version,
+  repository update interval and Android evidence steps.
+- Awaiting explicit license and public release approval. Android over LAN
+  and Cloudflare, real camera/provider tests and external SMTP remain NOT
+  RUN. A separate Android-accessible HA installation and supported test
+  devices are still needed. Production HA and the public repository were
+  untouched.

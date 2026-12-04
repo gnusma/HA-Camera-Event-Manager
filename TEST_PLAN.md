@@ -39,7 +39,7 @@ M6 (v0.9–1.0) — Security/reliability hardening, backup/restore, performance,
 | R08 Storage | M3/M4 | Durable event link, authorized media, migration/cleanup dry run, protected/unrelated files, crash/disk-full |
 | R09 Health | M5 | Offline/recovery, startup, sleep vs offline, stale battery, quota/rate limits, no alert storm |
 | R10 Security | Every gate | Permission denials, traversal/SSRF, callback abuse, secrets redacted; review before release |
-| R11 Release | M6 | Upgrade/rollback, backup restore, documented HA versions and benchmarks, manual tests |
+| R11 Release | M6 | Version agreement, reproducible ZIP, upgrade/rollback, backup restore, documented HA versions and benchmarks, manual tests |
 
 Record each case as PASS/FAIL/BLOCKED/NOT RUN and include command, environment, actual result and evidence. All cases initially NOT RUN. Synthetic CI cannot establish actual vendor or phone behavior.
 
@@ -145,3 +145,17 @@ See [M4 verification](docs/M4_ACCEPTANCE.md) and [PROGRESS.md](PROGRESS.md).
 
 See [M5 verification](docs/M5_ACCEPTANCE.md) and the executed results in
 [PROGRESS.md](PROGRESS.md).
+
+## M6 execution matrix
+
+| Requirement | Evidence | Result |
+| --- | --- | --- |
+| R11 Numbered release package | Exact tag and metadata agreement, ZIP integrity, stable Windows/Linux output, valid icon bytes. | PASS locally |
+| R08 Backup and recovery | Core lock, corruption and overwrite rejection. Restored a real disposable archive and opened the original exact JPEG. | PASS |
+| R08 Frame reliability | SQLite duplicate-sequence rejection preserves the original and produces no additional JPEG. Existing simulated disk-full case rolls back the insert. | PASS |
+| R10 Admin authorization | Anonymous and non-admin access denied. Private exact links and loopback TLS attachment delivery exercised on both disposable Core versions. | PASS |
+| R11 Upgrade and rollback | Installed the ZIP on stable Core, staged the archive with M5 code, then reapplied the ZIP. Verified exact JPEG and persisted state at each version. | PASS |
+| R11 Performance | Real archive queries over a synthetic 10,000-event index. Local ten-job burst with measured admission, worker cap, delivery and loop timing. | PASS in synthetic fixtures |
+| R11 Remote and site acceptance | Published version display, GitHub CI, HA OS, Android over LAN/Cloudflare and physical camera/provider tests. | NOT RUN |
+
+See the [M6 runbook](docs/M6_ACCEPTANCE.md) and [PROGRESS.md](PROGRESS.md).

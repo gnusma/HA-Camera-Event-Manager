@@ -66,6 +66,23 @@ async def persist(store, event, with_frame=True):
     return frame if with_frame else None
 
 
+async def test_duplicate_frame_sequence_does_not_publish_an_orphan(hass):
+    store = EventStore(hass)
+    await store.open()
+    event = event_at()
+    original = await persist(store, event)
+    duplicate = frame_for(event)
+    with pytest.raises(RequestError, match="event_storage_failed"):
+        await store.save_frame(duplicate, jpeg(43))
+
+    def check_files():
+        assert store.path(event["id"], original["id"]).read_bytes() == jpeg(42)
+        assert not store.path(event["id"], duplicate["id"]).exists()
+
+    await hass.async_add_executor_job(check_files)
+    await store.close()
+
+
 async def test_m3_migration_and_exact_links(hass, hass_client):
     old = EventStore(hass)
     event = event_at(2)

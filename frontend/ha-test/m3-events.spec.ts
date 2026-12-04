@@ -18,7 +18,7 @@ test("actual M3: native capture, private exact links, SMTP and durable pauses", 
   const config = await (await request.get("/api/config", { headers })).json();
   expect(config.location_name).toBe("HA-CEM Disposable M0");
   expect(["2026.10.4", "2026.12.0"]).toContain(config.version);
-  expect((await (await request.get("/api/ha_cem/status", { headers })).json()).milestone).toBe("M5");
+  expect((await (await request.get("/api/ha_cem/status", { headers })).json()).milestone).toBe("M6");
   await page.addInitScript(({ origin, token }) => localStorage.setItem("hassTokens", JSON.stringify({
     hassUrl: origin, clientId: `${origin}/`, access_token: token,
     token_type: "Bearer", expires_in: 3600, expires: Date.now() + 3_600_000,

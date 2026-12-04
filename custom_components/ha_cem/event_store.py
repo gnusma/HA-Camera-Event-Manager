@@ -234,6 +234,20 @@ class EventStore:
             if used + len(data) > profile_quota * 1024**2:
                 raise RequestError("profile_storage_limit", 409)
         path = self.path(frame["event_id"], frame["id"])
+        # Reject index conflicts before publishing a JPEG. A failed file operation
+        # rolls the pending insert back through the transaction in _execute.
+        conn.execute(
+            "INSERT INTO frames VALUES (?,?,?,?,?,?,?)",
+            (
+                frame["id"],
+                frame["event_id"],
+                frame["camera_id"],
+                frame["sequence"],
+                frame["captured_at"],
+                len(data),
+                frame["adapter"],
+            ),
+        )
         self._directory(path.parent)
         with NamedTemporaryFile(
             dir=path.parent, suffix=".part", delete=False
@@ -247,18 +261,6 @@ class EventStore:
                 os.link(pending, path)
             finally:
                 pending.unlink(missing_ok=True)
-        conn.execute(
-            "INSERT INTO frames VALUES (?,?,?,?,?,?,?)",
-            (
-                frame["id"],
-                frame["event_id"],
-                frame["camera_id"],
-                frame["sequence"],
-                frame["captured_at"],
-                len(data),
-                frame["adapter"],
-            ),
-        )
 
     async def save_frame(self, frame: dict, data: bytes) -> None:
         await self.run(self._save_frame, frame, data)

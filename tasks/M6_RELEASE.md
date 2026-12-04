@@ -1,9 +1,11 @@
 # M6 — Hardening and release
 
-Status: NOT STARTED
+Status: LOCAL VERIFICATION PASS. Hold at the release and site acceptance gates.
 
 ## Prerequisites
-M5 accepted.
+M5 disposable evidence reviewed. The owner approved the next phase.
+Android LAN/Cloudflare, vendor hardware and the archive layout decision
+remain open for release acceptance.
 
 ## Work order
 Security review, backup/restore, performance benchmark, manual install/upgrade/rollback, docs, CI and optional HACS validation; license approval before publishing.

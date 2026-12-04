@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-const [version, phase] = process.argv.slice(2);
+const [version, phase, expected = "0.9.0"] = process.argv.slice(2);
 assert(["2026.10.4", "2026.12.0"].includes(version));
 assert(["prepare", "verify"].includes(phase));
+assert(expected === "0.9.0" || (phase === "verify" && expected === "0.7.0"));
 const root = new URL(`../../.ha-cem-dev/core-${version}/`, import.meta.url);
 assert.equal((await readFile(new URL("DISPOSABLE_ONLY", root), "utf8")).trim(), "HA-CEM Disposable M0");
 const session = JSON.parse(await readFile(new URL("session.json", root), "utf8"));
@@ -35,6 +36,12 @@ async function healthIncident(id) {
 }
 const config = await api("/api/config");
 assert.equal(config.location_name, "HA-CEM Disposable M0"); assert.equal(config.version, version);
+async function assertIntegration() {
+  const status = await api("/api/ha_cem/status");
+  assert.equal(status.integration_version, expected);
+  assert.equal(status.milestone, expected === "0.9.0" ? "M6" : "M5");
+  assert.equal(status.monitoring_available, true);
+}
 let entries = (await api("/api/config/config_entries/entry")).filter((entry) => entry.domain === "ha_cem");
 if (phase === "prepare") {
   assert(entries.length <= 1);
@@ -44,7 +51,7 @@ if (phase === "prepare") {
     assert.equal(created.type, "create_entry");
     entries = [created.result];
   }
-  assert.equal((await api("/api/ha_cem/status")).milestone, "M5");
+  await assertIntegration();
   const listing = await api("/api/ha_cem/drafts");
   const selected = listing.drafts.find((row) => row.name === "Synthetic M1 Group" && !row.is_template);
   assert(selected, "Save the synthetic M1 group draft before restart proof");
@@ -74,7 +81,7 @@ if (phase === "prepare") {
 } else {
   const before = JSON.parse(await readFile(new URL("restart-proof.json", root), "utf8"));
   assert.equal(entries.length, 1); assert.equal(entries[0].entry_id, before.entry_id);
-  assert.equal((await api("/api/ha_cem/status")).monitoring_available, true);
+  await assertIntegration();
   const draft = (await api(`/api/ha_cem/drafts/${before.draft.id}`)).draft;
   assert.deepEqual(draft, before.draft);
   assert.equal(draft.profile.enabled, false);
@@ -110,5 +117,5 @@ if (phase === "prepare") {
   });
   assert.equal(Object.keys(panels).filter((key) => key === "ha-cem").length, 1);
   assert.equal(panels["ha-cem"].component_name, "custom"); assert.equal(panels["ha-cem"].require_admin, true);
-  console.log(`PASS Core ${version}: same entry, exact JPEG, cleanup audit, pause and open health incident after restart`);
+  console.log(`PASS Core ${version} with integration ${expected}: same entry, exact JPEG, cleanup audit, pause and open health incident`);
 }

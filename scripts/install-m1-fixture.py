@@ -10,7 +10,9 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("version", choices=["2026.10.4", "2026.12.0"])
-parser.add_argument("--milestone", choices=["M1", "M2", "M3", "M4", "M5"], default="M1")
+parser.add_argument(
+    "--milestone", choices=["M1", "M2", "M3", "M4", "M5", "M6"], default="M1"
+)
 args = parser.parse_args()
 version = args.version
 if sys.platform != "linux" or str(root).startswith("/mnt/"):
@@ -31,18 +33,19 @@ for path in Path("/proc").glob("[0-9]*/cmdline"):
 target = config / "custom_components" / "ha_cem"
 if target.is_symlink():
     raise SystemExit("Refusing a linked integration directory")
-previous = {"M1": "m0", "M2": "m1", "M3": "m2", "M4": "m3", "M5": "m4"}[args.milestone]
+previous = f"m{int(args.milestone[1:]) - 1}"
 backup = root / ".ha-cem-dev" / f"{previous}-code-backup-{version}"
 if target.exists() and not backup.exists():
     shutil.copytree(
         target, backup, ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
     )
-if args.milestone in {"M2", "M3", "M4", "M5"}:
+if args.milestone != "M1":
     store = config / ".storage/ha_cem.configuration"
     previous_store = root / ".ha-cem-dev" / f"{previous}-store-backup-{version}"
     if store.is_file() and not previous_store.exists():
         shutil.copy2(store, previous_store)
-if args.milestone in {"M4", "M5"}:
+schema = {"M4": 1, "M5": 2, "M6": 3}
+if args.milestone in schema:
     source = config / ".storage/ha_cem_events"
     archive = root / ".ha-cem-dev" / f"{previous}-archive-backup-{version}"
     if source.is_dir() and not archive.exists():
@@ -54,7 +57,7 @@ if args.milestone in {"M4", "M5"}:
             closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as old,
             closing(sqlite3.connect(pending / database.name)) as saved,
         ):
-            expected = 1 if args.milestone == "M4" else 2
+            expected = schema[args.milestone]
             if old.execute("PRAGMA user_version").fetchone()[0] != expected:
                 raise SystemExit(f"Expected schema {expected} before first upgrade")
             old.backup(saved)

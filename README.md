@@ -1,6 +1,6 @@
 # HA Camera Event Manager — Codex handoff
 
-HA Camera Event Manager v0.7.0 provides discovery, a Monitoring Profile Wizard, rule evaluation, event capture, a private archive, notification controls and passive health in the native Home Assistant sidebar. Administrators can review events, check retention and request budgets, and inspect camera, host and provider status by site. Start with `AGENTS.md`, `CODEX_START.md` and `PROGRESS.md`.
+HA Camera Event Manager 0.9.0 is the M6 release candidate. It provides discovery, a Monitoring Profile Wizard, rule evaluation, event capture, a private archive, notification controls and passive health in the native Home Assistant sidebar. Administrators can review events, check retention and request budgets, and inspect camera, host and provider status by site. Start with `AGENTS.md`, `CODEX_START.md` and `PROGRESS.md`.
 
 ## Source of truth
 `PROJECT_SPECIFICATION.md` is the latest Google Docs specification exported and normalized into Markdown. Real installation-specific entity IDs were replaced with synthetic examples for repository use. The original source stays in Google Drive. Module documents preserve relevant source sections plus clearly identified proposed engineering details; they are not claims of implemented functionality. User-approved feature requirements prevail. Full specification and roadmap are authoritative; for M3 exact event links require a minimal persistent event/frame index before M4 completes the gallery, a sequencing clarification. Verify the exact HA version, official APIs and actual device capabilities in M0. Do not assume compatibility based on the spec's vendor model examples or dated references.
@@ -23,4 +23,4 @@ With Node 24/npm and a development Python installed: `npm ci --prefix frontend -
 
 ## Current gate
 
-M0, M1 and M2 passed on the disposable Core targets and received owner approval. M5 follows the approved M4 disposable review. See the [M5 health runbook](docs/M5_ACCEPTANCE.md) and [PROGRESS.md](PROGRESS.md). Android Companion over LAN and Cloudflare remains a release gate.
+The [M6 release runbook](docs/M6_ACCEPTANCE.md) covers the numbered package, private archive backup, disposable verification and publication gate. Read [PROGRESS.md](PROGRESS.md) for verified results. Android Companion over LAN and Cloudflare, real-device checks and the license decision remain open.

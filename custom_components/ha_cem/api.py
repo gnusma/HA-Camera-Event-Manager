@@ -14,7 +14,7 @@ from homeassistant.components.http import HomeAssistantView, require_admin
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 
-from .const import DOMAIN, VERSION
+from .const import DOMAIN, MILESTONE, VERSION
 from .discovery import snapshot
 from .event_store import UUID
 from .models import IntegrationState
@@ -105,7 +105,7 @@ class FoundationStatusView(BaseView):
             {
                 "schema_version": 1,
                 "integration_version": VERSION,
-                "milestone": "M5",
+                "milestone": MILESTONE,
                 "monitoring_available": True,
                 "generation": runtime.generation,
                 "capabilities": {

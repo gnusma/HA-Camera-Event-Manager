@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased — M5 health, power and locations (v0.7.0)
+## 0.9.0 — M6 release candidate
+
+- Aligned the integration, frontend, CI installation package and intended
+  Marketplace release tag on the same numeric version.
+- Added offline backup and verified staging restore for profiles, event
+  metadata and indexed JPEGs.
+- Rejected duplicate frame index entries before publishing a JPEG.
+- Added reproducible installation packaging and a synthetic archive benchmark.
+
+## M5 health, power and locations (0.7.0)
 
 - Added passive camera, host and provider status, persistent outages and
   recovery, battery and solar telemetry, and technical health notification tests.

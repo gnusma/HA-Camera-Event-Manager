@@ -14,6 +14,33 @@ The integration's minimum Core version is 2026.10.4. The standard
 `custom_components/ha_cem` package also supports manual installation.
 [Marketplace installation guide](https://www.home-assistant.io/integrations/marketplace/#custom-repositories)
 
+Marketplace displays a numbered version from a published GitHub Release. The
+declared version and the release tag for the M6 candidate are both `0.9.0`.
+Commit-based installations show a Git commit hash until Marketplace sees a
+published release. Refresh the repository entry after publication and install
+the numbered release to update the installed version.
+[Marketplace release guide](https://contributors.home-assistant.io/marketplace/guides/releases/#publish-github-releases)
+
+## Manual install, upgrade and rollback
+
+1. Verify the SHA-256 of `ha-cem-0.9.0.zip` against its checksum file.
+   The ZIP contains `custom_components/ha_cem` and its bundled UI.
+2. Before an upgrade, stop Core and make a Home Assistant backup that includes
+   the configuration and previous integration code. Optionally add an offline
+   [HA-CEM archive backup](docs/M6_ACCEPTANCE.md#backup-and-staged-restore).
+3. Extract the package into the HA configuration directory. For an existing
+   integration, place the previous code directory outside `custom_components`
+   before installing the new directory. Restart Core and complete the config
+   flow if this is a fresh installation.
+4. Open **Camera Event Manager** in the sidebar with an administrator account.
+   Confirm the version, a known draft, an existing event and its exact snapshot
+   link. Install initially on an isolated HA and verify the site-specific
+   checklist before enabling production rules.
+5. To roll back, stop Core and restore the previous code and matching data
+   backup together. Use the complete HA backup if the config entry or related
+   Home Assistant state must be recovered. Verify the same exact event and
+   snapshot after restart. Both M5 and 0.9.0 use archive schema 3.
+
 Derived from `PROJECT_SPECIFICATION.md` (source sections 11). The full specification governs scope; implementation details below are proposed unless explicitly required.
 
 ## 11. Compatibility and migration: CAM16 reference

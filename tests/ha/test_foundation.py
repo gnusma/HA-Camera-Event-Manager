@@ -79,7 +79,7 @@ async def test_status_admin_and_unloaded(hass, hass_client):
     assert response.status == 200
     status = await response.json()
     assert status["schema_version"] == 1
-    assert status["milestone"] == "M5"
+    assert status["milestone"] == "M6"
     assert status["monitoring_available"] is True
     assert status["capabilities"]["disabled_drafts"] is True
     assert status["capabilities"]["activation"] is True

@@ -26,7 +26,7 @@ test("actual M5: passive health, site filtering and technical notifications", as
   const config = await get("/api/config");
   expect(config.location_name).toBe("HA-CEM Disposable M0");
   expect(["2026.10.4", "2026.12.0"]).toContain(config.version);
-  expect((await get("/api/ha_cem/status")).milestone).toBe("M5");
+  expect((await get("/api/ha_cem/status")).milestone).toBe("M6");
   await page.addInitScript(({ origin, token }) => localStorage.setItem("hassTokens", JSON.stringify({
     hassUrl: origin, clientId: `${origin}/`, access_token: token,
     token_type: "Bearer", expires_in: 3600, expires: Date.now() + 3_600_000,

@@ -6,7 +6,7 @@ import defaults from "../../tests/fixtures/profile.json";
 
 const profile = () => structuredClone(defaults) as Profile;
 const validation = { schema_version: 1, valid_for_review: false, activation_allowed: false, errors: [], warnings: ["Runtime unavailable"], checks: { capture: "not_implemented" } };
-const status = { schema_version: 1, integration_version: "0.7.0", milestone: "M5", monitoring_available: true };
+const status = { schema_version: 1, integration_version: "0.9.0", milestone: "M6", monitoring_available: true };
 const row = (id: string, domain = "camera", device = "device1"): EntityRow => ({
   id: `registry:${id}`, entity_id: `${domain}.example_${id}`, name: `Synthetic ${id}`, domain, device_id: device, config_entry_id: "entry1",
   integration: "synthetic", platform: "synthetic", area_id: "area1", labels: ["security"], category: "", disabled: "", hidden: "", flags: [], state: "idle", attributes: {}, supported_features: 0, last_updated: null, actionable: false, actions: [],

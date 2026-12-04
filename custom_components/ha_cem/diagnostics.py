@@ -3,7 +3,7 @@
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN, VERSION
+from .const import DOMAIN, MILESTONE, VERSION
 from .models import IntegrationState
 
 
@@ -14,7 +14,7 @@ async def async_get_config_entry_diagnostics(
     state: IntegrationState | None = hass.data.get(DOMAIN)
     return {
         "integration_version": VERSION,
-        "milestone": "M5",
+        "milestone": MILESTONE,
         "monitored_health_entities": len(state.runtime.health.tracks)
         if state and state.runtime
         else 0,

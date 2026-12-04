@@ -554,7 +554,7 @@ var G = o`
 function be(e) {
 	if (!e || typeof e != "object") return !1;
 	let t = e;
-	return t.schema_version === 1 && typeof t.integration_version == "string" && t.milestone === "M5" && t.monitoring_available === !0;
+	return t.schema_version === 1 && typeof t.integration_version == "string" && t.milestone === "M6" && t.monitoring_available === !0;
 }
 // src/domain.ts
 var xe = () => ({
