@@ -1150,3 +1150,39 @@ and JPEG tree from the marked lab backups. For policy-only rollback,
 disable technical alerts or passive health in a staged profile and commit
 the new revision. See [M5 rollback](docs/M5_ACCEPTANCE.md#rollback).
 Stop at owner review. M6 is not started.
+
+## Marketplace metadata correction — 2026-12-04
+
+The owner reported that Home Assistant Marketplace rejected the custom
+repository because `hacs.json` was missing at the root. This work covers
+the requested installation metadata and brand asset.
+
+- Added root `hacs.json` with the integration name and Core minimum from
+  `custom_components/ha_cem/const.py`. The package uses the default
+  `custom_components/ha_cem` layout and committed frontend bundle.
+- Updated `custom_components/ha_cem/manifest.json` to point to this
+  project's installation documentation and the enabled GitHub issue
+  tracker. Added an original 256 × 256 camera icon at
+  `custom_components/ha_cem/brand/icon.png`.
+- Added the native Marketplace install path to `INSTALLATION.md` and
+  extended `tests/portable/test_distribution.py` to verify the two
+  manifests agree and allow only the shipped icon alongside the existing
+  captured-media exclusion. See the [Marketplace metadata reference](https://contributors.home-assistant.io/marketplace/reference/hacs-json/)
+  and [custom integration branding](https://contributors.home-assistant.io/core/integrations/brands/#brand-images-for-custom-integrations).
+
+Local checks passed with `.venv/Scripts/python.exe -m pytest -q`
+(4 passed), `.venv/Scripts/python.exe -m ruff check custom_components tests scripts`,
+`.venv/Scripts/python.exe -m ruff format --check custom_components tests scripts`
+and `git diff --check`. The PNG also passed a decoded size, format and
+corner-alpha check and was inspected visually. An inline Python check run
+with `/home/hacem/ha-cem-m0/stable-env/bin/python -` in the disposable
+WSL environment passed the new metadata through Core 2026.12.0's
+`REPOSITORY_MANIFEST_VALUES`, `INTEGRATION_MANIFEST_VALUES`,
+`VALID_DOMAIN` and `valid_version` Marketplace validators. The earlier portable
+failure came from the blanket PNG exclusion and was fixed with an
+exact-path exception.
+
+The repository is public on GitHub. At verification time its default
+branch still pointed to `0cd7dd0` and remote `hacs.json` returned HTTP 404.
+Installation from the updated GitHub branch is **NOT RUN** and requires
+the local changes to reach `main`. Production HA was outside this work.

@@ -1,5 +1,19 @@
 # Installation and migration plan
 
+## Install from Home Assistant Marketplace
+
+On Home Assistant 2026.11 or later, open **Settings → Marketplace → Add
+from link** and enter `gnusma/HA-Camera-Event-Manager`. Connect GitHub if
+prompted, choose **Integration** if asked, then open the repository entry
+and install it. Complete setup under **Settings → Devices & services →
+Add integration → Camera Event Manager**. Use an administrator account to
+open the panel from the sidebar. Follow Home Assistant's restart prompt
+if it appears during an update.
+
+The integration's minimum Core version is 2026.10.4. The standard
+`custom_components/ha_cem` package also supports manual installation.
+[Marketplace installation guide](https://www.home-assistant.io/integrations/marketplace/#custom-repositories)
+
 Derived from `PROJECT_SPECIFICATION.md` (source sections 11). The full specification governs scope; implementation details below are proposed unless explicitly required.
 
 ## 11. Compatibility and migration: CAM16 reference

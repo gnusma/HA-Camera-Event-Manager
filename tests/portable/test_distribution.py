@@ -2,15 +2,28 @@
 
 import ast
 import json
+import struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 INTEGRATION = ROOT / "custom_components" / "ha_cem"
+BRAND_ICON = INTEGRATION / "brand" / "icon.png"
 
 
 def test_installable_distribution_metadata_and_english_translations():
     """Prevent a package with missing flow labels or bundled assets."""
     manifest = json.loads((INTEGRATION / "manifest.json").read_text())
+    marketplace = json.loads((ROOT / "hacs.json").read_text())
+    constants = ast.parse((INTEGRATION / "const.py").read_text())
+    minimum = next(
+        ast.literal_eval(assignment.value)
+        for assignment in constants.body
+        if isinstance(assignment, ast.Assign)
+        and any(
+            isinstance(target, ast.Name) and target.id == "MIN_HA_VERSION"
+            for target in assignment.targets
+        )
+    )
     strings = json.loads((INTEGRATION / "strings.json").read_text())
     english = json.loads((INTEGRATION / "translations/en.json").read_text())
     assert manifest["domain"] == INTEGRATION.name
@@ -18,6 +31,15 @@ def test_installable_distribution_metadata_and_english_translations():
     assert manifest["single_config_entry"] is True
     assert {"frontend", "http", "panel_custom"} <= set(manifest["dependencies"])
     assert manifest["requirements"] == []
+    assert manifest["issue_tracker"].endswith("/issues")
+    assert marketplace["name"] == manifest["name"]
+    assert marketplace["homeassistant"] == minimum
+    assert not marketplace.get("content_in_root", False)
+    assert not marketplace.get("zip_release", False)
+    assert not BRAND_ICON.is_symlink()
+    icon = BRAND_ICON.read_bytes()
+    assert icon[:8] == b"\x89PNG\r\n\x1a\n" and icon[12:16] == b"IHDR"
+    assert struct.unpack_from("!II", icon, 16) == (256, 256)
     assert strings == english
     assert strings["config"]["step"]["user"]["description"]
     asset = INTEGRATION / "frontend/ha-cem-panel.js"
@@ -30,10 +52,10 @@ def test_installable_distribution_metadata_and_english_translations():
 
 
 def test_distribution_has_no_generated_secrets_or_media():
-    """Keep the installable folder limited to source, labels and code assets."""
+    """Keep captured media and generated data out of the installable folder."""
     forbidden = {".jpg", ".jpeg", ".png", ".db", ".sqlite", ".sqlite3", ".log"}
     for path in INTEGRATION.rglob("*"):
-        assert path.suffix.lower() not in forbidden, str(path)
+        assert path == BRAND_ICON or path.suffix.lower() not in forbidden, str(path)
         assert path.name not in {"secrets.yaml", ".env", ".storage"}
 
 
